@@ -109,3 +109,15 @@ tokens, not usage.
 set -a; . <fuji.env>; set +a; node avalanche/sdk/examples/decision-selftest.mjs --ref selftest-2026-11-27-fuji-decision
 ```
 
+Both were anchored on the Nirium testnet node on 27 Nov 2026 and are the same documents as the
+files above (same `content_sha256`): DENY [`QmT8gHuXWpgrXtZLoWZBmpQk4jYACmHHBBvziP2KWZcuc9`](https://gateway.pinata.cloud/ipfs/QmT8gHuXWpgrXtZLoWZBmpQk4jYACmHHBBvziP2KWZcuc9), WAIT
+[`QmNenLMRdbuAZGEVrnPE4xVm5uqp1kjgUDKDV4qhSwcaTD`](https://gateway.pinata.cloud/ipfs/QmNenLMRdbuAZGEVrnPE4xVm5uqp1kjgUDKDV4qhSwcaTD). On 28 Nov 2026 both were checked again with the published npm
+package `nirium-avalanche@0.3.0`, the first version that exports `nirium-avalanche/decision`: `verifyDecision`
+passes 10 of 10 on each, and a copy with the outcome changed to ALLOWED, or with a different amount,
+fails.
+
+```bash
+npm i nirium-avalanche@0.3.0
+node --input-type=module -e "import { verifyDecision } from 'nirium-avalanche/decision'; const doc = await (await fetch('https://gateway.pinata.cloud/ipfs/QmT8gHuXWpgrXtZLoWZBmpQk4jYACmHHBBvziP2KWZcuc9')).json(); console.log((await verifyDecision(doc)).ok)"
+```
+
