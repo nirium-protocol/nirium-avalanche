@@ -1,7 +1,7 @@
 // Tier A of Nirium's Restricted Jurisdictions & Sanctions Policy (nirium.xyz/legal/restricted-jurisdictions-v1.md,
 // §2): no access to any Nirium service, paid or free. The market sells data for USDC, so it must not sell
 // it there. Same countries and the same geoip-lite data as the Nirium node (packages/agent, 27-nov-2026).
-// Tier B (EEA, UK, US) is not restricted here: the policy only closes Payouts and Treasury there.
+// Tier B (EEA, UK, US) is not restricted for this market.
 // /health stays open for Fly's checks. An unknown country passes: IP geolocation is imperfect, as §7 says.
 
 import geoip from "geoip-lite";
