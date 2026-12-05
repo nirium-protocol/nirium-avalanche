@@ -16,6 +16,6 @@
     "express": "5.3.0",
     "geoip-lite": "2.0.3",
     "nirium-avalanche": "file:..",
-    "viem": "2.58.7"
+    "viem": "2.58.8"
   }
 }
