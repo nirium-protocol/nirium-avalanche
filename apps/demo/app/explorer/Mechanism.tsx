@@ -55,7 +55,7 @@ export function Mechanism({ links, network, purpose, edits, onEdit, rechecking }
         <legend className="label">{m.editTitle}</legend>
         <p className="hint">{m.editHint}</p>
         <div className="edit-buttons">
-          {(["amount", "destination", "purpose"] as const).map((e) => (
+          {(links.some((l) => l.key === "pqsig") ? (["amount", "destination", "purpose", "pq"] as const) : (["amount", "destination", "purpose"] as const)).map((e) => (
             <button key={e} type="button" className="btn ghost small-btn" aria-pressed={edits.includes(e)} disabled={rechecking} onClick={() => onEdit(e)}>{m.edit[e]}</button>
           ))}
           {edits.length > 0 && <button type="button" className="btn small-btn" disabled={rechecking} onClick={() => onEdit(null)}>{m.restore}</button>}

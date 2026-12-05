@@ -6,6 +6,12 @@ declare module "nirium-avalanche/verify" {
   export const VERSION: string;
 }
 
+declare module "nirium-avalanche/verify/pq" {
+  export function pqKeyId(publicKey: Uint8Array | string): string;
+  export function base64ToBytes(s: string, label?: string): Uint8Array;
+  export function bytesToBase64(b: Uint8Array): string;
+}
+
 declare module "nirium-avalanche/decision" {
   export const DECISION_VERSION: string;
   export function verifyDecision(doc: unknown, opts?: { record?: unknown }): Promise<{ ok: boolean; checks: { name: string; ok: boolean; detail?: string }[] }>;

@@ -86,5 +86,7 @@ export function reasonKey(name: string): string | null {
   if (name.startsWith("AuthorizationUsed")) return "nonce";
   if (/^tx (receipt found|status)/.test(name)) return "tx";
   if (/^log \d+ /.test(name)) return "index";
+  if (name.startsWith("pq: ML-DSA-65")) return "pqsig";
+  if (name.startsWith("pq: key registered")) return "pqkey";
   return null;
 }
