@@ -24,10 +24,12 @@ export const PQ_SIGNATURE_BYTES = 3309;
 const STATEMENT_PREFIX = "nirium-audit-v1:";
 const BASE64 = /^[A-Za-z0-9+/]+={0,2}$/;
 
-/** NiriumPqKeyRegistry per network. Mainnet is absent until it is deployed there. */
+/** NiriumPqKeyRegistry per network. */
 export const PQ_REGISTRY = Object.freeze({
   // Fuji, deployed 4-dic-2026: tx 0xf8257751da2de50611bfc7eb558dfed84cb94034f5c5ffd72882747690e8187f, block 62126784
   "eip155:43113": "0x3aE0F4004bb67B8f754DE1fa8EA666A1B301D5b3",
+  // C-Chain mainnet, deployed 5-dic-2026: tx 0x4f28ae73fffeea3008582975b41e13b5bee3047db7dd62ed52754145a2f75a46, block 102260794
+  "eip155:43114": "0xE7791Fa06FE503AacE8fa4f6FC2DFdc3922ba0a0",
 });
 
 export const PQ_REGISTRY_ABI = parseAbi([

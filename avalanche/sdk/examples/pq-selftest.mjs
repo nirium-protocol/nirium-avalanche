@@ -1,5 +1,6 @@
-// pq-selftest.mjs - post-quantum receipts on Avalanche Fuji, end to end. Team self-test with test
-// tokens; never usage.
+// pq-selftest.mjs - post-quantum receipts on Avalanche, end to end. Team self-test, never usage.
+// Fuji by default; C-Chain mainnet with --network eip155:43114 and NIRIUM_ALLOW_MAINNET=1 (real
+// funds: registering the key costs gas, the $0.01 payment moves real USDC to the team's payTo).
 //   1. the payer registers sha-256 of its ML-DSA-65 key in NiriumPqKeyRegistry (once; skipped if done)
 //   2. pays $0.01 with x402 (PayAI) to a local x402Serve seller
 //   3. bindReceipt({ signer, pqSigner }) and verifyReceipt({ requirePq: true }) must pass
@@ -18,10 +19,9 @@ import { createServer } from "node:http";
 import express from "express";
 import { privateKeyToAccount } from "viem/accounts";
 import { createPublicClient, http, bytesToHex, hexToBytes } from "viem";
-import { avalancheFuji } from "viem/chains";
 import {
   x402Serve, createX402Fetch, settlementOf, bindReceipt, verifyReceipt, createRulesPolicy,
-  pqKeygen, attestPq, registerPqKey, readPqRegistration, pqKeyId,
+  pqKeygen, attestPq, registerPqKey, readPqRegistration, pqKeyId, getNetwork,
 } from "../index.mjs";
 
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i >= 0 ? process.argv[i + 1] : d; };
@@ -31,7 +31,10 @@ const before = arg("before");
 const key = process.env.NIRIUM_EVM_PAYER_KEY;
 const payTo = process.env.NIRIUM_EVM_PAYTO;
 const seedFile = process.env.NIRIUM_PQ_SEED_FILE;
-const network = "eip155:43113";
+const network = arg("network", "eip155:43113");
+const net = getNetwork(network);
+const prefix = net.mainnet ? "cchain-mainnet" : "fuji";
+if (net.mainnet && process.env.NIRIUM_ALLOW_MAINNET !== "1") { console.error("refusing C-Chain mainnet without NIRIUM_ALLOW_MAINNET=1 (real funds)"); process.exit(2); }
 if (!ref || !key || !payTo || !seedFile) { console.error("need --ref, NIRIUM_EVM_PAYER_KEY, NIRIUM_EVM_PAYTO and NIRIUM_PQ_SEED_FILE"); process.exit(2); }
 
 if (process.argv.includes("--new-key")) {
@@ -49,7 +52,7 @@ try { seedHex = JSON.parse(readFileSync(seedFile, "utf8")).seed; }
 catch (e) { console.error(`cannot read ${seedFile} (${e.code ?? e.message}); pass --new-key to create it`); process.exit(2); }
 const pq = pqKeygen(hexToBytes(seedHex));
 const signer = privateKeyToAccount(key);
-const pub = createPublicClient({ chain: avalancheFuji, transport: http() });
+const pub = createPublicClient({ chain: net.chain, transport: http() });
 const save = (name, doc) => { if (outDir) writeFileSync(`${outDir}/${name}`, JSON.stringify(doc, null, 2) + "\n"); };
 let failed = 0;
 const expect = (label, res, want) => {
@@ -79,7 +82,7 @@ const server = createServer(app);
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 try {
   const pay = createX402Fetch({
-    signer, network, maxAmountPerPayment: "10000",
+    signer, network, maxAmountPerPayment: "10000", allowMainnet: net.mainnet,
     policy: createRulesPolicy({ maxAmount: "10000", allowPayTo: [payTo] }),
   });
   const res = await pay(`http://127.0.0.1:${server.address().port}/data`);
@@ -88,19 +91,19 @@ try {
   console.log(`paid: tx ${s.transaction}`);
   const doc = await bindReceipt({
     tx: s.transaction, network, ref, signer, pqSigner: pq, labels: ["selftest"],
-    resource: "nirium-pq-selftest", note: "Nirium post-quantum receipt selftest on Avalanche Fuji",
+    resource: "nirium-pq-selftest", note: `Nirium post-quantum receipt selftest on Avalanche ${net.mainnet ? "C-Chain mainnet" : "Fuji"}`,
   });
-  save("fuji-pq-binding.json", doc);
+  save(`${prefix}-pq-binding.json`, doc);
   expect("receipt with pq, --require-pq", await verifyReceipt(doc, { requirePq: true }), true);
 
   // 4. Tampered copies.
   const sig = Buffer.from(doc.pq.signature, "base64"); sig[200] ^= 1;
   const flipped = { ...doc, pq: { ...doc.pq, signature: sig.toString("base64") } };
-  save("fuji-pq-tampered-signature.json", flipped);
+  save(`${prefix}-pq-tampered-signature.json`, flipped);
   expect("pq signature with one byte flipped", await verifyReceipt(flipped, { requirePq: true }), false);
 
   const otherKey = { ...doc, pq: attestPq(doc.content_sha256, pqKeygen()) };
-  save("fuji-pq-other-key.json", otherKey);
+  save(`${prefix}-pq-other-key.json`, otherKey);
   expect("valid ML-DSA signature from a key the payer never registered", await verifyReceipt(otherKey, { requirePq: true }), false);
 
   const noPq = { ...doc }; delete noPq.pq;
@@ -110,7 +113,7 @@ try {
   if (before) {
     const old = JSON.parse(readFileSync(before, "utf8"));
     const late = { ...old, pq: attestPq(old.content_sha256, pq) };
-    save("fuji-pq-registered-after.json", late);
+    save(`${prefix}-pq-registered-after.json`, late);
     expect("registered key on a payment made before the registration", await verifyReceipt(late, { requirePq: true }), false);
   }
 } finally {

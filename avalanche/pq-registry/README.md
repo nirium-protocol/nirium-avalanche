@@ -13,7 +13,7 @@ what ties that key to the payer. Format and checks: [`docs/payment-binding-v1.md
 | Network | Address | Deploy |
 |---|---|---|
 | Fuji (`eip155:43113`) | `0x3aE0F4004bb67B8f754DE1fa8EA666A1B301D5b3` | tx `0xf8257751da2de50611bfc7eb558dfed84cb94034f5c5ffd72882747690e8187f`, 4 Dec 2026 |
-| C-Chain (`eip155:43114`) | not deployed | |
+| C-Chain (`eip155:43114`) | `0xE7791Fa06FE503AacE8fa4f6FC2DFdc3922ba0a0` | tx `0x4f28ae73fffeea3008582975b41e13b5bee3047db7dd62ed52754145a2f75a46`, 5 Dec 2026 |
 
 ## Build and deploy
 

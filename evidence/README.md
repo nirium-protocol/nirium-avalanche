@@ -153,3 +153,33 @@ A second registration from the same address reverts with `AlreadyRegistered` (ch
 set -a; . <fuji.env>; set +a
 NIRIUM_PQ_SEED_FILE=<seed file> node avalanche/sdk/examples/pq-selftest.mjs --ref selftest-2026-12-04-fuji-pq-01   --before evidence/2026-11-26/fuji-sdk-binding.json --out-dir evidence/2026-12-04 --new-key
 ```
+
+## Post-quantum receipt (Avalanche C-Chain mainnet, 5 Dec 2026)
+
+`2026-12-05/`: the same flow as the Fuji run of 4 Dec, on C-Chain mainnet with real funds (gas for
+the registry and the key registration, a $0.01 USDC payment to the team's own payTo). Team
+self-test, not usage.
+
+| Step | Value |
+|---|---|
+| `NiriumPqKeyRegistry` deployed | [`0xE7791Fa06FE503AacE8fa4f6FC2DFdc3922ba0a0`](https://snowtrace.io/address/0xE7791Fa06FE503AacE8fa4f6FC2DFdc3922ba0a0), tx [`0x4f28ae73…75a46`](https://snowtrace.io/tx/0x4f28ae73fffeea3008582975b41e13b5bee3047db7dd62ed52754145a2f75a46), block 102260794; on-chain code equals `artifact.json` |
+| Payer `0xe3b9…87a7` registers its key | tx [`0x8bc80bee…09dbf`](https://snowtrace.io/tx/0x8bc80beea244d31abe8e9bd6200686dde4a151627eb196d4b3e7d9b9f4c09dbf), block 102260859, keyId `0xb3bec509…5760` |
+| x402 payment, $0.01 through PayAI | tx [`0x9c5abd8f…e8d50`](https://snowtrace.io/tx/0x9c5abd8fca993e3c5f2465431d721ac4778b7fd15061c813322b47102d7e8d50), block 102260864 |
+
+| File | `--require-pq` |
+|---|---|
+| cchain-mainnet-pq-binding.json | VALID: signature verifies, key registered in block 102260859 < payment block 102260864 |
+| cchain-mainnet-pq-tampered-signature.json | INVALID: one byte of the ML-DSA signature flipped |
+| cchain-mainnet-pq-other-key.json | INVALID: a valid ML-DSA signature from a key the payer never registered |
+| cchain-mainnet-pq-registered-after.json | INVALID: the registered key on the first mainnet payment (26 Nov), before the registration |
+
+Anchored on the Nirium mainnet node the same day: [`QmYjjSvivcKtpQAmhfx5VqSTQhi5oL1LQyFqkk5vj9erAi`](https://gateway.pinata.cloud/ipfs/QmYjjSvivcKtpQAmhfx5VqSTQhi5oL1LQyFqkk5vj9erAi),
+byte-identical to `cchain-mainnet-pq-binding.json` and VALID with `--require-pq` after download; the
+copy with a flipped pq byte was refused (400). Open it at
+[nirium.xyz/avalanche/explorer](https://nirium.xyz/avalanche/explorer?cid=QmYjjSvivcKtpQAmhfx5VqSTQhi5oL1LQyFqkk5vj9erAi).
+
+```bash
+set -a; . <cchain.env>; set +a
+NIRIUM_ALLOW_MAINNET=1 NIRIUM_PQ_SEED_FILE=<seed file> node avalanche/sdk/examples/pq-selftest.mjs --network eip155:43114 \
+  --ref selftest-2026-12-05-cchain-pq-01 --before evidence/2026-11-26/cchain-mainnet-binding.json --out-dir evidence/2026-12-05 --new-key
+```

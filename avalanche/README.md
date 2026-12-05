@@ -50,11 +50,11 @@ npx -p nirium-avalanche nirium-verify-evm receipt.json
 
 Exit code 0 means valid, 1 means a check failed, 2 means bad input.
 
-## Post-quantum signature (Fuji)
+## Post-quantum signature
 
 A receipt can also carry an ML-DSA-65 (NIST FIPS 204) signature over the same statement the payer
 signs with EIP-191. The payer registers sha-256 of that key once, from its own address, in
-`NiriumPqKeyRegistry` (Fuji `0x3aE0F4004bb67B8f754DE1fa8EA666A1B301D5b3`); the verifier accepts the
+`NiriumPqKeyRegistry` (C-Chain `0xE7791Fa06FE503AacE8fa4f6FC2DFdc3922ba0a0`, Fuji `0x3aE0F4004bb67B8f754DE1fa8EA666A1B301D5b3`); the verifier accepts the
 key only if it was registered in a block before the payment.
 
 ```js
@@ -68,8 +68,7 @@ const { ok } = await verifyReceipt(receipt, { requirePq: true });
 
 `npx -p nirium-avalanche nirium-verify-evm receipt.json --require-pq` does the same from the command
 line. It protects the receipt, not the payment (the payment stays signed with secp256k1). The
-ML-DSA check runs in the verifier, not in a contract: C-Chain has no ML-DSA precompile. The
-registry is on Fuji only for now.
+ML-DSA check runs in the verifier, not in a contract: C-Chain has no ML-DSA precompile.
 
 Receipts are tamper-evident, not tamper-proof, and they do not prove that goods or a service
 were delivered. Non-custodial: every key stays with whoever pays or receives. No external audit

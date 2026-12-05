@@ -41,7 +41,7 @@ jobs:
       - name: x402 market (4 tests, no network)
         working-directory: avalanche/market
         run: npm test
-      - name: Verifier against real transactions (10 C-Chain cases + 4 Fuji pq cases, public RPC)
+      - name: Verifier against real transactions (10 C-Chain cases + 6 pq cases on Fuji and C-Chain, public RPC)
         working-directory: avalanche
         run: npm run test:live
       - name: Package (pack, install in an empty project, import every subpath, run the bin)
