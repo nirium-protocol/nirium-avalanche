@@ -140,6 +140,12 @@ EIP-191 one, and three altered copies that must fail. Team self-test with test t
 | fuji-pq-other-key.json | INVALID: a valid ML-DSA signature from a key the payer never registered |
 | fuji-pq-registered-after.json | INVALID: the registered key on a payment of 26 Nov, before the registration |
 
+Anchored on the Nirium testnet node on 5 Dec 2026 (`POST /api/audit/binding`, which accepts `pq`
+since core-private#368): [`QmPFgUCxgmHscdt9ixQieTuKJ63Wd9npC59wansBD7oek2`](https://gateway.pinata.cloud/ipfs/QmPFgUCxgmHscdt9ixQieTuKJ63Wd9npC59wansBD7oek2),
+byte-identical to `fuji-pq-binding.json` and VALID with `--require-pq` after download. The same
+request with one byte of the pq signature flipped was refused (400) and not anchored. Open it at
+[nirium.xyz/avalanche/explorer](https://nirium.xyz/avalanche/explorer?cid=QmPFgUCxgmHscdt9ixQieTuKJ63Wd9npC59wansBD7oek2).
+
 A second registration from the same address reverts with `AlreadyRegistered` (checked with
 `eth_call`). `bash avalanche/run-tests.sh` runs the four files in CI.
 

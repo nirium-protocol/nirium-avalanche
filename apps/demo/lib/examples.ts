@@ -19,6 +19,14 @@ export const STORIES = [
     },
   },
   {
+    cid: "QmPFgUCxgmHscdt9ixQieTuKJ63Wd9npC59wansBD7oek2",
+    title: { en: "A receipt with a post-quantum signature", es: "Un recibo con firma post-cuántica" },
+    text: {
+      en: "A $0.01 payment on Fuji whose receipt also carries an ML-DSA-65 (NIST FIPS 204) signature. The payer registered that key on chain before paying; your browser checks both. Try breaking it.",
+      es: "Un pago de $0.01 en Fuji cuyo recibo también lleva una firma ML-DSA-65 (NIST FIPS 204). Quien paga registró esa llave en la cadena antes de pagar; tu navegador revisa las dos cosas. Intenta romperla.",
+    },
+  },
+  {
     cid: "QmT8gHuXWpgrXtZLoWZBmpQk4jYACmHHBBvziP2KWZcuc9",
     title: { en: "A payment that never happened", es: "Un pago que nunca ocurrió" },
     text: {
