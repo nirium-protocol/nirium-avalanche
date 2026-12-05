@@ -1,7 +1,7 @@
 {
   "name": "nirium-avalanche",
-  "version": "0.3.0",
-  "description": "Pay and charge with x402 on Avalanche, refuse a payment before it is signed, and keep a payer-signed receipt bound to the exact USDC transfer",
+  "version": "0.4.0",
+  "description": "Pay and charge with x402 on Avalanche, refuse a payment before it is signed, and keep a payer-signed receipt bound to the exact USDC transfer, optionally with a post-quantum (ML-DSA-65) signature",
   "type": "module",
   "license": "Apache-2.0",
   "repository": {

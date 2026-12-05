@@ -39,6 +39,8 @@ app. Settlement is done by PayAI, an independent x402 facilitator.
 | `nirium-avalanche/receipt` | `bindReceipt` and `verifyReceipt` on their own, without the Express middleware |
 | `nirium-avalanche/decision` | Decision receipts: `bindDecision`, `verifyDecision`, `collectDecisions` (also exported from `nirium-avalanche`) |
 | `nirium-avalanche/verify` | The receipt verifier as a library. No Node-only code, so it runs in Node and in the browser |
+| `nirium-avalanche/pq` | Post-quantum signature on receipts: `pqKeygen`, `registerPqKey`, `attestPq` (also exported from `nirium-avalanche`) |
+| `nirium-avalanche/verify/pq` | The post-quantum checks on their own, browser-safe |
 
 Check a receipt from the command line:
 
@@ -47,6 +49,27 @@ npx -p nirium-avalanche nirium-verify-evm receipt.json
 ```
 
 Exit code 0 means valid, 1 means a check failed, 2 means bad input.
+
+## Post-quantum signature (Fuji)
+
+A receipt can also carry an ML-DSA-65 (NIST FIPS 204) signature over the same statement the payer
+signs with EIP-191. The payer registers sha-256 of that key once, from its own address, in
+`NiriumPqKeyRegistry` (Fuji `0x3aE0F4004bb67B8f754DE1fa8EA666A1B301D5b3`); the verifier accepts the
+key only if it was registered in a block before the payment.
+
+```js
+import { pqKeygen, registerPqKey, bindReceipt, verifyReceipt } from "nirium-avalanche";
+
+const pq = pqKeygen();               // keep pq.seed safe: it rebuilds the key pair
+await registerPqKey({ account, publicKey: pq.publicKey, network: "eip155:43113" }); // once, ever
+const receipt = await bindReceipt({ tx, network: "eip155:43113", ref: "order-42", signer: account, pqSigner: pq });
+const { ok } = await verifyReceipt(receipt, { requirePq: true });
+```
+
+`npx -p nirium-avalanche nirium-verify-evm receipt.json --require-pq` does the same from the command
+line. It protects the receipt, not the payment (the payment stays signed with secp256k1). The
+ML-DSA check runs in the verifier, not in a contract: C-Chain has no ML-DSA precompile. The
+registry is on Fuji only for now.
 
 Receipts are tamper-evident, not tamper-proof, and they do not prove that goods or a service
 were delivered. Non-custodial: every key stays with whoever pays or receives. No external audit
