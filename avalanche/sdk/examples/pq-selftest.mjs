@@ -13,7 +13,7 @@
 // The seed file holds the ML-DSA-65 seed (hex). It is created only with --new-key, mode 600, and
 // never printed. Keep it out of any repo.
 
-import { readFileSync, writeFileSync, existsSync, chmodSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import express from "express";
 import { privateKeyToAccount } from "viem/accounts";
@@ -34,13 +34,20 @@ const seedFile = process.env.NIRIUM_PQ_SEED_FILE;
 const network = "eip155:43113";
 if (!ref || !key || !payTo || !seedFile) { console.error("need --ref, NIRIUM_EVM_PAYER_KEY, NIRIUM_EVM_PAYTO and NIRIUM_PQ_SEED_FILE"); process.exit(2); }
 
-if (!existsSync(seedFile)) {
-  if (!process.argv.includes("--new-key")) { console.error(`${seedFile} does not exist; pass --new-key to create it`); process.exit(2); }
-  writeFileSync(seedFile, JSON.stringify({ alg: "ml-dsa-65", network, seed: bytesToHex(pqKeygen().seed) }) + "\n", { mode: 0o600 });
-  chmodSync(seedFile, 0o600);
-  console.log(`new ML-DSA-65 seed written to ${seedFile} (600)`);
+if (process.argv.includes("--new-key")) {
+  // "wx": create only if absent, in one step, so an existing seed is never overwritten.
+  try {
+    writeFileSync(seedFile, JSON.stringify({ alg: "ml-dsa-65", network, seed: bytesToHex(pqKeygen().seed) }) + "\n", { mode: 0o600, flag: "wx" });
+    console.log(`new ML-DSA-65 seed written to ${seedFile} (600)`);
+  } catch (e) {
+    if (e.code !== "EEXIST") throw e;
+    console.log(`${seedFile} already exists; using it`);
+  }
 }
-const pq = pqKeygen(hexToBytes(JSON.parse(readFileSync(seedFile, "utf8")).seed));
+let seedHex;
+try { seedHex = JSON.parse(readFileSync(seedFile, "utf8")).seed; }
+catch (e) { console.error(`cannot read ${seedFile} (${e.code ?? e.message}); pass --new-key to create it`); process.exit(2); }
+const pq = pqKeygen(hexToBytes(seedHex));
 const signer = privateKeyToAccount(key);
 const pub = createPublicClient({ chain: avalancheFuji, transport: http() });
 const save = (name, doc) => { if (outDir) writeFileSync(`${outDir}/${name}`, JSON.stringify(doc, null, 2) + "\n"); };

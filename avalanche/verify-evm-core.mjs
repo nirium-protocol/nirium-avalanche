@@ -161,9 +161,10 @@ export async function verifyBinding(doc, { requireSig = true, requirePq = false,
 
   // Post-quantum signature (optional unless requirePq): same statement as `agent`, key registered
   // by the payer in NiriumPqKeyRegistry in a block before the payment.
-  if (doc.pq === undefined) {
-    if (requirePq) add("pq block present (--require-pq)", false, "this receipt has no post-quantum signature");
-  } else {
+  const hasPq = Object.prototype.hasOwnProperty.call(doc, "pq");
+  if (requirePq && !hasPq) {
+    add("pq block present (--require-pq)", false, "this receipt has no post-quantum signature");
+  } else if (hasPq) {
     const sig = verifyPqSignature(doc.pq, doc.content_sha256);
     add("pq: ML-DSA-65 signature over nirium-audit-v1:<content_sha256>", sig.ok, sig.error ?? "NIST FIPS 204");
     if (!PQ_REGISTRY[p.network]) {
