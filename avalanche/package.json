@@ -21,7 +21,9 @@
     "receipts",
     "ai-agents",
     "eip-3009",
-    "erc-8004"
+    "erc-8004",
+    "post-quantum",
+    "ml-dsa"
   ],
   "exports": {
     ".": "./sdk/index.mjs",
@@ -31,7 +33,9 @@
     "./receipt": "./sdk/receipt.mjs",
     "./decision": "./sdk/decision.mjs",
     "./verify": "./verify-evm-core.mjs",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./pq": "./sdk/pq.mjs",
+    "./verify/pq": "./verify-evm-pq.mjs"
   },
   "bin": {
     "nirium-verify-evm": "verify-evm-receipt.mjs"
@@ -42,6 +46,7 @@
     "policy/x402-fetch.mjs",
     "policy/rules-policy.mjs",
     "verify-evm-core.mjs",
+    "verify-evm-pq.mjs",
     "verify-evm-receipt.mjs"
   ],
   "scripts": {
@@ -59,7 +64,8 @@
     "@x402/core": "2.32.0",
     "@x402/evm": "2.32.0",
     "@x402/express": "2.32.0",
-    "@x402/fetch": "2.32.0"
+    "@x402/fetch": "2.32.0",
+    "@noble/post-quantum": "0.7.1"
   },
   "peerDependencies": {
     "express": "^4.22.3 || ^5.3.0"

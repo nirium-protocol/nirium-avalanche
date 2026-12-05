@@ -25,6 +25,7 @@ the same receipt format and the same pre-sign policy contract to Avalanche C-Cha
 | Pay and charge library (`avalanche/sdk/`) | yes | yes, the same purchase, with the published npm package |
 | x402 market (`avalanche/market/`) | yes | live on Fly; one team self-test sale so far |
 | ERC-8004 validation pointing at a receipt (`avalanche/erc8004-fuji/`) | yes | not planned here |
+| Post-quantum signature on receipts (ML-DSA-65, `avalanche/pq-registry/`) | yes, registry + one team self-test receipt | not yet |
 
 Every payment listed in [`evidence/`](evidence/README.md) was made by the team to test the flow.
 They are labeled `selftest` and are not usage. Nothing here has had an external audit.
@@ -42,6 +43,7 @@ They are labeled `selftest` and are not usage. Nothing here has had an external 
 | [`avalanche/market/`](avalanche/market/README.md) | x402 market: Avalanche network conditions (fees, block fill, block time) for $0.01 per query |
 | [`avalanche/fuji-demo/`](avalanche/fuji-demo/README.md) | Reference x402 `exact` payment with PayAI as facilitator, then the receipt |
 | [`avalanche/erc8004-fuji/`](avalanche/erc8004-fuji/README.md) | Register an agent and point an ERC-8004 validation request at a receipt (Fuji) |
+| [`avalanche/pq-registry/`](avalanche/pq-registry/README.md) | `NiriumPqKeyRegistry`: each payer registers, once, sha-256 of its ML-DSA-65 key, so a receipt's post-quantum signature can be tied to the payer |
 | [`scripts/`](scripts) | Fuji key setup |
 | [`evidence/`](evidence/README.md) | The team's test payments, each with its receipt and explorer link |
 

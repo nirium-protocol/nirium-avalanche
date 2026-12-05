@@ -63,6 +63,30 @@ EVM (`eth_getTransactionReceipt`):
 3. The same receipt has an `AuthorizationUsed(from, x402.nonce)` log emitted by `asset`.
 4. The record hash matches `content_sha256`, and the EIP-191 signer of `agent.statement` is `from`.
 
+## Optional post-quantum signature (`pq`)
+
+Since 4 Dec 2026 a receipt may carry a second signature next to `agent`:
+
+```json
+"pq": { "alg": "ml-dsa-65", "key": "<base64, 1952 bytes>", "signature": "<base64, 3309 bytes>" }
+```
+
+- ML-DSA-65 (NIST FIPS 204), pure, empty context, over the same `agent.statement`
+  (`nirium-audit-v1:<content_sha256>`). `pq` sits outside `record`, so it does not change
+  `content_sha256`. Same block as Nirium receipts on Stellar: one key and one statement on both.
+- The signature does not say whose key it is. The payer registers sha-256 of the public key, from
+  its own address, in `NiriumPqKeyRegistry` (`avalanche/pq-registry/`). Each address registers once
+  and the registration never changes, so a key added after secp256k1 is broken cannot replace it.
+- A verifier, when `pq` is present (always) or required (`--require-pq`), checks:
+  1. the ML-DSA-65 signature over `nirium-audit-v1:<content_sha256>`;
+  2. the registry holds sha-256 of `pq.key` for `payment.from`, registered in a block before the
+     payment's block.
+- It protects the receipt, not the payment: the payment stays signed with secp256k1. On EVM the
+  ML-DSA check runs in the verifier (CLI, browser), not in a contract: C-Chain has no ML-DSA
+  precompile yet.
+
+Registry: Fuji `0x3aE0F4004bb67B8f754DE1fa8EA666A1B301D5b3`. Not on C-Chain mainnet yet.
+
 ## What it does not prove
 
 The chain proves the transfer. The receipt adds who declared it and what it was for (`purpose`).

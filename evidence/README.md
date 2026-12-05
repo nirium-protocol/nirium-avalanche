@@ -121,3 +121,29 @@ npm i nirium-avalanche@0.3.0
 node --input-type=module -e "import { verifyDecision } from 'nirium-avalanche/decision'; const doc = await (await fetch('https://gateway.pinata.cloud/ipfs/QmT8gHuXWpgrXtZLoWZBmpQk4jYACmHHBBvziP2KWZcuc9')).json(); console.log((await verifyDecision(doc)).ok)"
 ```
 
+
+## Post-quantum receipt (Avalanche Fuji, 4 Dec 2026)
+
+`2026-12-04/`: a receipt with an ML-DSA-65 (NIST FIPS 204) `pq` signature next to the payer's
+EIP-191 one, and three altered copies that must fail. Team self-test with test tokens, not usage.
+
+| Step | Value |
+|---|---|
+| `NiriumPqKeyRegistry` deployed | [`0x3aE0F4004bb67B8f754DE1fa8EA666A1B301D5b3`](https://testnet.snowtrace.io/address/0x3aE0F4004bb67B8f754DE1fa8EA666A1B301D5b3), tx [`0xf8257751…8187f`](https://testnet.snowtrace.io/tx/0xf8257751da2de50611bfc7eb558dfed84cb94034f5c5ffd72882747690e8187f), block 62126784; on-chain code equals `artifact.json` |
+| Payer `0x9deC…637D` registers its key | tx [`0x5e68e0b2…6eb73`](https://testnet.snowtrace.io/tx/0x5e68e0b20f82d6539be7315d15eec672b8630eddfa4000f7ed7d7b9acb76eb73), block 62126828, keyId `0x169b875a…b5c3` |
+| x402 payment, $0.01 through PayAI | tx [`0xbd7a30f1…9331d`](https://testnet.snowtrace.io/tx/0xbd7a30f12efb1cb68ab2ee66795289f2bc93508f268cc69eeb19cd922e89331d), block 62126834 |
+
+| File | `--require-pq` |
+|---|---|
+| fuji-pq-binding.json | VALID: signature verifies, key registered in block 62126828 < payment block 62126834 |
+| fuji-pq-tampered-signature.json | INVALID: one byte of the ML-DSA signature flipped |
+| fuji-pq-other-key.json | INVALID: a valid ML-DSA signature from a key the payer never registered |
+| fuji-pq-registered-after.json | INVALID: the registered key on a payment of 26 Nov, before the registration |
+
+A second registration from the same address reverts with `AlreadyRegistered` (checked with
+`eth_call`). `bash avalanche/run-tests.sh` runs the four files in CI.
+
+```bash
+set -a; . <fuji.env>; set +a
+NIRIUM_PQ_SEED_FILE=<seed file> node avalanche/sdk/examples/pq-selftest.mjs --ref selftest-2026-12-04-fuji-pq-01   --before evidence/2026-11-26/fuji-sdk-binding.json --out-dir evidence/2026-12-04 --new-key
+```
