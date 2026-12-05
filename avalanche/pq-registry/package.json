@@ -1,0 +1,14 @@
+{
+  "name": "nirium-avalanche-pq-registry",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node build.mjs --check"
+  },
+  "dependencies": {
+    "solc": "0.8.28",
+    "viem": "2.58.7"
+  }
+}

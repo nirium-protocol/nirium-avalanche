@@ -33,13 +33,17 @@
 // need publicClient.verifyMessage instead of the standalone ECDSA verifyMessage.
 // Not supported yet: seller-signed bindings (agent.key == payment.to) once that role exists.
 //
-// No keys, no writes: only eth_chainId and eth_getTransactionReceipt.
+// Optional "pq" block (post-quantum, ML-DSA-65): see verify-evm-pq.mjs. When present it is always
+// checked; --require-pq (requirePq) also fails a receipt without one.
+//
+// No keys, no writes: only eth_chainId, eth_getTransactionReceipt and, for `pq`, one eth_call.
 
 import {
   createPublicClient, http, decodeEventLog, parseAbi, getAddress,
   isAddressEqual, verifyMessage, sha256, stringToBytes,
 } from "viem";
 import { avalanche, avalancheFuji } from "viem/chains";
+import { verifyPqSignature, checkPqRegistration, PQ_REGISTRY } from "./verify-evm-pq.mjs";
 
 export const VERSION = "nirium-payment-binding-v1";
 export const STATEMENT_PREFIX = "nirium-audit-v1:";
@@ -73,7 +77,7 @@ export function contentSha256(record) {
 
 const eqAddr = (a, b) => { try { return isAddressEqual(a, b); } catch { return false; } };
 
-export async function verifyBinding(doc, { requireSig = true, rpc } = {}) {
+export async function verifyBinding(doc, { requireSig = true, requirePq = false, rpc } = {}) {
   const checks = [];
   const add = (name, ok, detail = "") => checks.push({ name, ok: !!ok, detail });
 
@@ -153,6 +157,35 @@ export async function verifyBinding(doc, { requireSig = true, rpc } = {}) {
     let valid = false;
     try { valid = await verifyMessage({ address: a.key, message: a.statement, signature: a.signature }); } catch {}
     add("EIP-191 signature by agent.key over agent.statement", valid);
+  }
+
+  // Post-quantum signature (optional unless requirePq): same statement as `agent`, key registered
+  // by the payer in NiriumPqKeyRegistry in a block before the payment.
+  const hasPq = Object.prototype.hasOwnProperty.call(doc, "pq");
+  if (requirePq && !hasPq) {
+    add("pq block present (--require-pq)", false, "this receipt has no post-quantum signature");
+  } else if (hasPq) {
+    const sig = verifyPqSignature(doc.pq, doc.content_sha256);
+    add("pq: ML-DSA-65 signature over nirium-audit-v1:<content_sha256>", sig.ok, sig.error ?? "NIST FIPS 204");
+    if (!PQ_REGISTRY[p.network]) {
+      add("pq: key registered by the payer before the payment", false, `no NiriumPqKeyRegistry on ${p.network} yet`);
+    } else if (!receipt) {
+      add("pq: key registered by the payer before the payment", false, "payment tx not found");
+    } else {
+      let reg = null;
+      try { reg = await checkPqRegistration(client, p.network, p.from, doc.pq.key, receipt.blockNumber); }
+      catch (e) { add("pq: key registered by the payer before the payment", false, e.shortMessage || e.message); }
+      if (reg) {
+        const r = reg.registration;
+        const detail = {
+          "registered-before": `registry ${r?.registry} block ${r?.blockNumber} < payment block ${receipt.blockNumber}`,
+          "registered-after": `registered in block ${r?.blockNumber}, not before the payment (block ${receipt.blockNumber})`,
+          "other-key": `the payer registered a different key (${r?.keyId})`,
+          "not-registered": "the payer never registered a post-quantum key",
+        }[reg.status];
+        add("pq: key registered by the payer before the payment", reg.status === "registered-before", detail);
+      }
+    }
   }
 
   return { ok: checks.every((c) => c.ok), checks };

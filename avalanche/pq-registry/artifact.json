@@ -1,0 +1,99 @@
+{
+  "contractName": "NiriumPqKeyRegistry",
+  "compiler": "solc 0.8.28+commit.7893614a.Emscripten.clang",
+  "settings": {
+    "optimizer": {
+      "enabled": true,
+      "runs": 200
+    },
+    "evmVersion": "paris",
+    "bytecodeHash": "none"
+  },
+  "abi": [
+    {
+      "inputs": [
+        {
+          "internalType": "bytes32",
+          "name": "keyId",
+          "type": "bytes32"
+        }
+      ],
+      "name": "AlreadyRegistered",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "EmptyKeyId",
+      "type": "error"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "account",
+          "type": "address"
+        },
+        {
+          "indexed": true,
+          "internalType": "bytes32",
+          "name": "keyId",
+          "type": "bytes32"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint64",
+          "name": "blockNumber",
+          "type": "uint64"
+        }
+      ],
+      "name": "PqKeyRegistered",
+      "type": "event"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bytes32",
+          "name": "keyId",
+          "type": "bytes32"
+        }
+      ],
+      "name": "register",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "account",
+          "type": "address"
+        }
+      ],
+      "name": "registrationOf",
+      "outputs": [
+        {
+          "internalType": "bytes32",
+          "name": "keyId",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "uint64",
+          "name": "blockNumber",
+          "type": "uint64"
+        },
+        {
+          "internalType": "uint64",
+          "name": "timestamp",
+          "type": "uint64"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    }
+  ],
+  "bytecode": "0x6080604052348015600f57600080fd5b5061022b8061001f6000396000f3fe608060405234801561001057600080fd5b50600436106100365760003560e01c806399f723501461003b578063e1fa8e84146100c5575b600080fd5b61009b6100493660046101d5565b6001600160a01b0316600090815260208181526040918290208251606081018452815480825260019092015467ffffffffffffffff808216948301859052600160401b90910416930183905292909190565b6040805193845267ffffffffffffffff928316602085015291169082015260600160405180910390f35b6100d86100d3366004610205565b6100da565b005b806100f85760405163186048d160e01b815260040160405180910390fd5b33600090815260208190526040902054801561012e57604051633be57b3960e11b81526004810182905260240160405180910390fd5b6040805160608101825283815267ffffffffffffffff43811660208084018281524284168587019081523360008181528085528890209651875591516001909601805491518616600160401b026fffffffffffffffffffffffffffffffff19909216969095169590951794909417909255925192835284927f52ca15efb81986b7794880c5fd082aa6ed686b837d791bb528c945ebf32a95d1910160405180910390a35050565b6000602082840312156101e757600080fd5b81356001600160a01b03811681146101fe57600080fd5b9392505050565b60006020828403121561021757600080fd5b503591905056fea164736f6c634300081c000a",
+  "deployedBytecode": "0x608060405234801561001057600080fd5b50600436106100365760003560e01c806399f723501461003b578063e1fa8e84146100c5575b600080fd5b61009b6100493660046101d5565b6001600160a01b0316600090815260208181526040918290208251606081018452815480825260019092015467ffffffffffffffff808216948301859052600160401b90910416930183905292909190565b6040805193845267ffffffffffffffff928316602085015291169082015260600160405180910390f35b6100d86100d3366004610205565b6100da565b005b806100f85760405163186048d160e01b815260040160405180910390fd5b33600090815260208190526040902054801561012e57604051633be57b3960e11b81526004810182905260240160405180910390fd5b6040805160608101825283815267ffffffffffffffff43811660208084018281524284168587019081523360008181528085528890209651875591516001909601805491518616600160401b026fffffffffffffffffffffffffffffffff19909216969095169590951794909417909255925192835284927f52ca15efb81986b7794880c5fd082aa6ed686b837d791bb528c945ebf32a95d1910160405180910390a35050565b6000602082840312156101e757600080fd5b81356001600160a01b03811681146101fe57600080fd5b9392505050565b60006020828403121561021757600080fd5b503591905056fea164736f6c634300081c000a"
+}

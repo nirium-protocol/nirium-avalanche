@@ -8,6 +8,7 @@
 import { createPublicClient, http, decodeEventLog, parseAbi, isAddressEqual, getAddress } from "viem";
 import { contentSha256, canonicalize, sha256Hex, verifyBinding, VERSION, STATEMENT_PREFIX } from "../verify-evm-core.mjs";
 import { getNetwork, USDC_DECIMALS } from "./networks.mjs";
+import { attestPq } from "./pq.mjs";
 
 const ABI = parseAbi([
   "event Transfer(address indexed from, address indexed to, uint256 value)",
@@ -29,6 +30,7 @@ function sortKeys(v) {
  * @param {string} [o.note]     short, no personal data
  * @param {string[]} [o.labels] e.g. ["selftest"]; default []
  * @param {object} [o.signer]   viem account of the payer ({ address, signMessage }); omit for an unsigned receipt
+ * @param {object} [o.pqSigner] ML-DSA-65 key pair from pqKeygen(); adds a post-quantum `pq` signature (needs `signer`)
  * @param {string} [o.payer]    narrow the Transfer when the tx settled several (batch)
  * @param {string} [o.payTo]
  * @param {string} [o.rpcUrl]
@@ -86,11 +88,15 @@ export async function bindReceipt(o) {
     const statement = STATEMENT_PREFIX + hash;
     doc.agent = { alg: "eip191-secp256k1", key: getAddress(o.signer.address), signature: await o.signer.signMessage({ message: statement }), statement };
   }
+  if (o.pqSigner) {
+    if (!o.signer) throw new Error("bindReceipt: pqSigner needs signer (the key is registered by the payer's address)");
+    doc.pq = attestPq(hash, o.pqSigner);
+  }
   doc.network = network;
   return doc;
 }
 
 /** Verifies a receipt against the chain. Returns { ok, checks }. */
-export function verifyReceipt(doc, { requireSignature = true, rpcUrl } = {}) {
-  return verifyBinding(doc, { requireSig: requireSignature, rpc: rpcUrl });
+export function verifyReceipt(doc, { requireSignature = true, requirePq = false, rpcUrl } = {}) {
+  return verifyBinding(doc, { requireSig: requireSignature, requirePq, rpc: rpcUrl });
 }

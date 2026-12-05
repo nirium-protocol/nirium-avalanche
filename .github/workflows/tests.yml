@@ -23,6 +23,7 @@ jobs:
           (cd avalanche/fuji-demo && npm ci --no-audit --no-fund)
           (cd avalanche/erc8004-fuji && npm ci --no-audit --no-fund)
           (cd avalanche/market && npm ci --no-audit --no-fund)
+          (cd avalanche/pq-registry && npm ci --no-audit --no-fund)
       - name: Syntax
         run: for f in $(git ls-files "avalanche/*.mjs"); do node --check "$f"; done
       - name: Receipt verifier core (7 tests, no network)
@@ -31,13 +32,16 @@ jobs:
       - name: Pre-sign policy (19 tests, no network)
         working-directory: avalanche
         run: npm run test:policy
-      - name: Library (pay, charge, receipts, decisions; 14 tests, one reads the public Fuji RPC)
+      - name: Post-quantum registry (artifact.json must be the bytecode of NiriumPqKeyRegistry.sol, solc 0.8.28)
+        working-directory: avalanche/pq-registry
+        run: npm run check
+      - name: Library (pay, charge, receipts, decisions, pq; 20 tests, one reads the public Fuji RPC)
         working-directory: avalanche
         run: npm run test:sdk
       - name: x402 market (4 tests, no network)
         working-directory: avalanche/market
         run: npm test
-      - name: Verifier against a real transaction (10 cases, public RPC)
+      - name: Verifier against real transactions (10 C-Chain cases + 4 Fuji pq cases, public RPC)
         working-directory: avalanche
         run: npm run test:live
       - name: Package (pack, install in an empty project, import every subpath, run the bin)
@@ -47,8 +51,9 @@ jobs:
           mkdir "$RUNNER_TEMP/consumer" && cd "$RUNNER_TEMP/consumer"
           npm init -y >/dev/null
           npm install --no-audit --no-fund "$RUNNER_TEMP"/nirium-avalanche-*.tgz
-          node --input-type=module -e "for (const p of ['nirium-avalanche','nirium-avalanche/policy','nirium-avalanche/policy/x402-fetch','nirium-avalanche/policy/rules','nirium-avalanche/receipt','nirium-avalanche/verify','nirium-avalanche/decision']) await import(p); console.log('imports ok')"
+          node --input-type=module -e "for (const p of ['nirium-avalanche','nirium-avalanche/pq','nirium-avalanche/verify/pq','nirium-avalanche/policy','nirium-avalanche/policy/x402-fetch','nirium-avalanche/policy/rules','nirium-avalanche/receipt','nirium-avalanche/verify','nirium-avalanche/decision']) await import(p); console.log('imports ok')"
           npx --no-install nirium-verify-evm "$GITHUB_WORKSPACE/avalanche/../evidence/2026-11-26/fuji-a2-binding.json" | tail -1 | grep -q "RESULT: VALID"
+          npx --no-install nirium-verify-evm "$GITHUB_WORKSPACE/evidence/2026-12-04/fuji-pq-binding.json" --require-pq | tail -1 | grep -q "RESULT: VALID"
           if tar -tzf "$RUNNER_TEMP"/nirium-avalanche-*.tgz | grep -E -i "test|example|evidence|fixture|market|demo"; then echo "unexpected files in the package"; exit 1; fi
 
   demo:
