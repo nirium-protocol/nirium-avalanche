@@ -3,9 +3,10 @@
 // checks (never by this file). Also the edits a visitor can make to a real receipt to watch a link
 // break, re-checked with the same verifier.
 import type { Check } from "nirium-avalanche/verify";
+import { pqKeyId, base64ToBytes, bytesToBase64 } from "nirium-avalanche/verify/pq";
 import { formatUnits, type TxView } from "./chain.ts";
 
-export type LinkKey = "content" | "payer" | "amount" | "destination" | "reference" | "where";
+export type LinkKey = "content" | "payer" | "amount" | "destination" | "reference" | "where" | "pqsig" | "pqkey";
 export type Link = { key: LinkKey; receipt: string; chain: string | null; ok: boolean; failed: string | null };
 
 /** Which verifier checks decide each link. A link passes only if all of its checks ran and passed. */
@@ -16,6 +17,9 @@ const DECIDED_BY: Record<LinkKey, RegExp> = {
   destination: /^Transfer\.to /,
   reference: /^AuthorizationUsed/,
   where: /^network == eip155:|^tx |^log \d+ is Transfer/,
+  // Only when the receipt carries a post-quantum signature (ML-DSA-65).
+  pqsig: /^pq: ML-DSA-65 /,
+  pqkey: /^pq: key registered /,
 };
 
 const short = (s: string) => (s && s.length > 16 ? `${s.slice(0, 6)}…${s.slice(-4)}` : s);
@@ -38,10 +42,24 @@ export function links(doc: any, tx: TxView | null, checks: Check[]): Link[] {
     { key: "destination", receipt: short(p.to), chain: x ? short(x.to) : null, ...pick("destination") },
     { key: "reference", receipt: short(p.x402?.nonce ?? ""), chain: nonce ? short(nonce) : null, ...pick("reference") },
     { key: "where", receipt: short(p.tx), chain: tx ? `block ${tx.block}` : null, ...pick("where") },
+    ...pqLinks(doc, checks, pick),
   ];
 }
 
-export type Edit = "amount" | "destination" | "purpose";
+/** The two post-quantum links, only for a receipt with a `pq` block. */
+function pqLinks(doc: any, checks: Check[], pick: (k: LinkKey) => { ok: boolean; failed: string | null }): Link[] {
+  if (!doc.pq) return [];
+  let keyId = "";
+  try { keyId = pqKeyId(doc.pq.key); } catch { keyId = ""; }
+  const reg = checks.find((c) => c.name.startsWith("pq: key registered"))?.detail.match(/block (\d+) </)?.[1];
+  const sigOk = checks.find((c) => c.name.startsWith("pq: ML-DSA-65"))?.ok;
+  return [
+    { key: "pqsig", receipt: `ML-DSA-65 ${short(String(doc.pq.signature ?? ""))}`, chain: sigOk === undefined ? null : sigOk ? "FIPS 204: valid" : "FIPS 204: invalid", ...pick("pqsig") },
+    { key: "pqkey", receipt: short(keyId), chain: reg ? `block ${reg}` : null, ...pick("pqkey") },
+  ];
+}
+
+export type Edit = "amount" | "destination" | "purpose" | "pq";
 
 /** A copy of the receipt with one field changed after it was signed. */
 export function edit(doc: any, what: Edit): any {
@@ -51,6 +69,12 @@ export function edit(doc: any, what: Edit): any {
   // Paid to someone else: here, the payer's own address.
   if (what === "destination") p.to = p.from;
   if (what === "purpose") d.record.purpose = { ...(d.record.purpose ?? {}), note: "Edited after it was signed" };
+  // One byte of the post-quantum signature changed.
+  if (what === "pq" && d.pq?.signature) {
+    const sig = base64ToBytes(d.pq.signature, "pq.signature");
+    sig[200] ^= 1;
+    d.pq.signature = bytesToBase64(sig);
+  }
   return d;
 }
 

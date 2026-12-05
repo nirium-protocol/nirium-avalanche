@@ -42,7 +42,7 @@ test("each edit breaks exactly the links it should, with the verifier re-run fro
   const f = cachingFetch(rpc);
   await check(receipt, f);
   const before = calls;
-  const expected: Record<Edit, string[]> = {
+  const expected: Record<Exclude<Edit, "pq">, string[]> = {
     amount: ["amount", "content"],        // the chain moved another amount, and the signature no longer covers it
     destination: ["content", "destination"],
     purpose: ["content"],                 // the chain never had the purpose: only the signature protects it
@@ -53,4 +53,42 @@ test("each edit breaks exactly the links it should, with the verifier re-run fro
     assert.deepEqual(broken(ls), keys, what);
   }
   assert.equal(calls, before, "edits must not ask the RPC again");
+});
+
+// ─── A receipt with a post-quantum signature (Fuji, 4-dic-2026) ──────────────
+const pqRecorded = read("../../../avalanche/fixtures/fuji-pq-selftest-rpc.json");
+const pqReceipt = read("../../../evidence/2026-12-04/fuji-pq-binding.json");
+const pqTx = readTransaction(pqRecorded.txReceipt, FUJI, pqRecorded.txReceipt.transactionHash, null);
+const pqRpc = (async (_url: string, init: RequestInit) => {
+  const { id, method, params } = JSON.parse(String(init.body));
+  const result = method === "eth_chainId" ? pqRecorded.chainId
+    : method === "eth_getTransactionReceipt" ? pqRecorded.txReceipt
+    : method === "eth_call" && String(params[0]?.to).toLowerCase() === pqRecorded.registry.toLowerCase() && params[0]?.data === pqRecorded.registrationOfData ? pqRecorded.registrationOf
+    : null;
+  return new Response(JSON.stringify({ jsonrpc: "2.0", id, result }), { headers: { "content-type": "application/json" } });
+}) as unknown as typeof fetch;
+async function pqCheck(doc: any, f: typeof fetch) {
+  const v = await withFetch(f, () => verifyReceipt(doc));
+  assert.ok(v.status === "valid" || v.status === "invalid", v.status);
+  return { status: v.status, links: links(doc, pqTx, "checks" in v ? v.checks : []) };
+}
+
+test("a receipt with pq gets two more links, both passing, with the registration block", async () => {
+  const { status, links: ls } = await pqCheck(pqReceipt, pqRpc);
+  assert.equal(status, "valid");
+  assert.deepEqual(broken(ls), []);
+  const by = Object.fromEntries(ls.map((l) => [l.key, l]));
+  assert.equal(by.pqkey.chain, "block 62126828");
+  assert.ok(by.pqkey.receipt.startsWith("0x169b"));
+  assert.equal(by.pqsig.chain, "FIPS 204: valid");
+});
+
+test("breaking the pq signature breaks only the pq signature link; receipts without pq have no pq links", async () => {
+  const { status, links: ls } = await pqCheck(edit(pqReceipt, "pq"), cachingFetch(pqRpc));
+  assert.equal(status, "invalid");
+  assert.deepEqual(broken(ls), ["pqsig"]);
+  assert.equal(ls.find((l) => l.key === "pqsig")?.chain, "FIPS 204: invalid");
+  const plain = await check(receipt, rpc);
+  assert.equal(plain.links.some((l) => l.key.startsWith("pq")), false);
+  assert.deepEqual(edit(receipt, "pq"), receipt);
 });
