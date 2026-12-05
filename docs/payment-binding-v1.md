@@ -85,7 +85,7 @@ Since 4 Dec 2026 a receipt may carry a second signature next to `agent`:
   ML-DSA check runs in the verifier (CLI, browser), not in a contract: C-Chain has no ML-DSA
   precompile yet.
 
-Registry: Fuji `0x3aE0F4004bb67B8f754DE1fa8EA666A1B301D5b3`. Not on C-Chain mainnet yet.
+Registry: Fuji `0x3aE0F4004bb67B8f754DE1fa8EA666A1B301D5b3`, C-Chain mainnet `0xE7791Fa06FE503AacE8fa4f6FC2DFdc3922ba0a0`.
 
 ## What it does not prove
 

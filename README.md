@@ -25,7 +25,7 @@ the same receipt format and the same pre-sign policy contract to Avalanche C-Cha
 | Pay and charge library (`avalanche/sdk/`) | yes | yes, the same purchase, with the published npm package |
 | x402 market (`avalanche/market/`) | yes | live on Fly; one team self-test sale so far |
 | ERC-8004 validation pointing at a receipt (`avalanche/erc8004-fuji/`) | yes | not planned here |
-| Post-quantum signature on receipts (ML-DSA-65, `avalanche/pq-registry/`) | yes, registry + one team self-test receipt | not yet |
+| Post-quantum signature on receipts (ML-DSA-65, `avalanche/pq-registry/`) | yes, registry + one team self-test receipt | yes, registry + one team self-test receipt |
 
 Every payment listed in [`evidence/`](evidence/README.md) was made by the team to test the flow.
 They are labeled `selftest` and are not usage. Nothing here has had an external audit.

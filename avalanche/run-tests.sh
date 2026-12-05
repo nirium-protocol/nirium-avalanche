@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs every fixture against the real June 2026 C-Chain transaction, prints each check,
 # and compares each exit code with the expected one. Exits 1 if any case is unexpected.
-# Also the post-quantum receipts of 4 Dec 2026 on Fuji (NiriumPqKeyRegistry, --require-pq).
+# Also the post-quantum receipts of 4 Dec 2026 on Fuji and 5 Dec 2026 on C-Chain mainnet (--require-pq).
 cd "$(dirname "$0")"
 total=0; ok=0
 run() { # fixture, label, expected exit, extra flag
@@ -17,13 +17,15 @@ for f in june-ok june-sig-ephemeral june-sig-tampered june-sig-forged-payer; do 
 pq() { # evidence file, label, expected exit
   total=$((total + 1))
   echo; echo "### $1 ($2), expect exit $3"
-  node verify-evm-receipt.mjs "../evidence/2026-12-04/$1.json" --require-pq
+  node verify-evm-receipt.mjs "../evidence/$1.json" --require-pq
   local code=$?
   if [ "$code" = "$3" ]; then ok=$((ok + 1)); echo "OK exit=$code"; else echo "UNEXPECTED exit=$code"; fi
 }
-pq fuji-pq-binding "pq, key registered before the payment" 0
-pq fuji-pq-tampered-signature "pq signature byte flipped" 1
-pq fuji-pq-other-key "pq from a key the payer never registered" 1
-pq fuji-pq-registered-after "registered key, payment older than the registration" 1
+pq 2026-12-04/fuji-pq-binding "pq, key registered before the payment" 0
+pq 2026-12-04/fuji-pq-tampered-signature "pq signature byte flipped" 1
+pq 2026-12-04/fuji-pq-other-key "pq from a key the payer never registered" 1
+pq 2026-12-04/fuji-pq-registered-after "registered key, payment older than the registration" 1
+pq 2026-12-05/cchain-mainnet-pq-binding "C-Chain mainnet: pq, key registered before the payment" 0
+pq 2026-12-05/cchain-mainnet-pq-registered-after "C-Chain mainnet: registered key, payment older than the registration" 1
 echo; echo "$ok/$total as expected"
 [ "$ok" = "$total" ]
