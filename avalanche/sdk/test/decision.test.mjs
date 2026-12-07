@@ -108,6 +108,18 @@ test("an edited decision, an altered signature or a key that is not the payer fa
   await assert.rejects(bindDecision(records[0], { signer: other, ref: "x" }), /is not the payer/);
 });
 
+test("a pq or slh field on a decision receipt fails instead of passing unchecked", async () => {
+  const { records } = await attempt({ maxAmount: "5000" });
+  const { doc } = await bindDecision(records[0], { signer: payer, ref: "order-pq" });
+  assert.equal((await verifyDecision(doc)).ok, true);
+  for (const k of ["pq", "slh"]) {
+    const withSig = structuredClone(doc); withSig[k] = { alg: "x", key: "AA==", signature: "AA==" };
+    const v = await verifyDecision(withSig);
+    assert.equal(v.ok, false);
+    assert.ok(v.checks.some((c) => c.name.startsWith(`no ${k} field`) && !c.ok));
+  }
+});
+
 test("a refusal before any payment was decoded has nothing to describe", () => {
   assert.equal(decisionRecord({ outcome: "CONTEXT_MISMATCH", error: "not EIP-3009" }), null);
 });

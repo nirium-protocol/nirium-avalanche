@@ -57,6 +57,9 @@ would have paid, and why it was refused. That is the part the chain does not kee
 - `intent` comes from what the policy decoded from the transaction or the typed data itself, not
   from what the seller said.
 - The payer signs. `agent.key` must equal `record.intent.from`.
+- The payer's signature (`agent`) is the only one this format checks. A document with a `pq` or
+  `slh` field fails: those signatures are not part of `nirium-decision-v1`, and a verifier must not
+  show them next to a result that never checked them.
 
 ### Hash-only mode
 

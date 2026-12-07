@@ -78,6 +78,10 @@ export async function verifyDecision(doc, { record: heldRecord } = {}) {
   const check = (name, ok, detail) => { checks.push({ name, ok: Boolean(ok), ...(detail ? { detail } : {}) }); return Boolean(ok); };
   const d = doc ?? {};
   check("version == nirium-decision-v1", d.version === DECISION_VERSION, String(d.version));
+  // nirium-decision-v1 checks only the payer's signature (agent). A post-quantum signature (pq, slh)
+  // is not part of this format, so a document carrying one fails instead of showing a signature that
+  // nothing checked next to a passing result.
+  for (const k of ["pq", "slh"]) if (k in d) check(`no ${k} field (nirium-decision-v1 does not check it)`, false, `${k} present`);
   check("network is an EVM CAIP-2 id", EVM_NETWORK.test(String(d.network)), String(d.network));
   check("content_sha256 is 64 hex", HEX64.test(String(d.content_sha256)));
   const record = d.record ?? heldRecord;
