@@ -1,0 +1,232 @@
+[
+  {
+    "id": "V1",
+    "title": "ALLOWED, paid, receipt with freshness and anchored before the transfer",
+    "file": "V1.json"
+  },
+  {
+    "id": "V2",
+    "title": "ALLOWED, paid, no anchor, no freshness",
+    "file": "V2.json"
+  },
+  {
+    "id": "V3",
+    "title": "DENY, no anchor",
+    "file": "V3.json"
+  },
+  {
+    "id": "V4",
+    "title": "WAIT, no anchor",
+    "file": "V4.json"
+  },
+  {
+    "id": "V5",
+    "title": "WARN, no continuation shown",
+    "file": "V5.json"
+  },
+  {
+    "id": "V6",
+    "title": "WARN + payer continuation + payment",
+    "file": "V6.json"
+  },
+  {
+    "id": "V7",
+    "title": "Hash-only DENY",
+    "file": "V7.json"
+  },
+  {
+    "id": "V8",
+    "title": "DENY with freshness, anchored",
+    "file": "V8.json"
+  },
+  {
+    "id": "V9",
+    "title": "V8 plus a receiver-signed, anchored verification record",
+    "file": "V9.json"
+  },
+  {
+    "id": "F1",
+    "title": "Amount altered in record",
+    "file": "F1.json"
+  },
+  {
+    "id": "F2",
+    "title": "Outcome altered",
+    "file": "F2.json"
+  },
+  {
+    "id": "F3",
+    "title": "Engine signature swapped for another engine's",
+    "file": "F3.json"
+  },
+  {
+    "id": "F4",
+    "title": "Payer signature altered",
+    "file": "F4.json"
+  },
+  {
+    "id": "F5",
+    "title": "engine.keyId differs from record.engine.keyId",
+    "file": "F5.json"
+  },
+  {
+    "id": "F6",
+    "title": "Engine key not in the snapshot",
+    "file": "F6.json"
+  },
+  {
+    "id": "F7",
+    "title": "record.engine.policyId outside the key's policies",
+    "file": "F7.json"
+  },
+  {
+    "id": "F8",
+    "title": "Key revoked after receipt_exists_by, validFrom before receipt_formed_after",
+    "file": "F8.json"
+  },
+  {
+    "id": "F9",
+    "title": "Key revoked between receipt_formed_after and receipt_exists_by",
+    "file": "F9.json"
+  },
+  {
+    "id": "F10",
+    "title": "Key revoked, receipt has neither anchor nor freshness",
+    "file": "F10.json"
+  },
+  {
+    "id": "F11",
+    "title": "Trust snapshot cannot be fetched",
+    "file": "F11.json"
+  },
+  {
+    "id": "F12",
+    "title": "Snapshot replaced later; a receiver-signed anchored record names the old one",
+    "file": "F12.json"
+  },
+  {
+    "id": "F13",
+    "title": "Transfer time after notAfter",
+    "file": "F13.json"
+  },
+  {
+    "id": "F14",
+    "title": "Late-signed receipt: signed after the transfer with a backdated window, no anchor",
+    "file": "F14.json"
+  },
+  {
+    "id": "F15",
+    "title": "Receipt anchored after the transfer, no freshness",
+    "file": "F15.json"
+  },
+  {
+    "id": "F16",
+    "title": "Anchor covers content_sha256 only, not document_sha256",
+    "file": "F16.json"
+  },
+  {
+    "id": "F17",
+    "title": "Backdated DENY, no anchor",
+    "file": "F17.json"
+  },
+  {
+    "id": "F18",
+    "title": "Same record presented with another network outside it",
+    "file": "F18.json"
+  },
+  {
+    "id": "F19",
+    "title": "Hash-only, network relabeled within the same family",
+    "file": "F19.json"
+  },
+  {
+    "id": "F20",
+    "title": "Extra pq signature field",
+    "file": "F20.json"
+  },
+  {
+    "id": "F21",
+    "title": "v2 document given unchanged to each released v1 verifier",
+    "file": "F21.json"
+  },
+  {
+    "id": "F22",
+    "title": "Downgrade: version set to nirium-decision-v1, engine block removed, record unchanged",
+    "file": "F22.json"
+  },
+  {
+    "id": "F23",
+    "title": "Outer version differs from record.version",
+    "file": "F23.json"
+  },
+  {
+    "id": "F24",
+    "title": "Continuation signed by the engine",
+    "file": "F24.json"
+  },
+  {
+    "id": "F25",
+    "title": "Continuation pointing to a DENY",
+    "file": "F25.json"
+  },
+  {
+    "id": "F26",
+    "title": "Continuation signed by a different wallet than the WARN payer",
+    "file": "F26.json"
+  },
+  {
+    "id": "F27",
+    "title": "Continuation with a relabeled network",
+    "file": "F27.json"
+  },
+  {
+    "id": "F28",
+    "title": "Continuation with a different payloadHash",
+    "file": "F28.json"
+  },
+  {
+    "id": "F29",
+    "title": "Continuation whose warnReceipt matches no receipt shown",
+    "file": "F29.json"
+  },
+  {
+    "id": "F30",
+    "title": "Facilitator response only, transaction not found on the network",
+    "file": "F30.json"
+  },
+  {
+    "id": "F31",
+    "title": "Continuation whose WARN receipt was only presented hash-only",
+    "file": "F31.json"
+  },
+  {
+    "id": "F32",
+    "title": "Hash-only document with swapped engine.keyId and a re-signed agent.key",
+    "file": "F32.json"
+  },
+  {
+    "id": "F33",
+    "title": "Late-signed receipt: freshness block later than the transfer",
+    "file": "F33.json"
+  },
+  {
+    "id": "F34",
+    "title": "Anchored before the transfer, no freshness",
+    "file": "F34.json"
+  },
+  {
+    "id": "F35",
+    "title": "receipt_exists_by earlier than the key's validFrom",
+    "file": "F35.json"
+  },
+  {
+    "id": "F36",
+    "title": "Continuation and WARN both unanchored",
+    "file": "F36.json"
+  },
+  {
+    "id": "F37",
+    "title": "Verification record whose signed bytes no longer match its record",
+    "file": "F37.json"
+  }
+]

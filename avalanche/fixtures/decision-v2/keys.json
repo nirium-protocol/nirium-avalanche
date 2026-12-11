@@ -1,0 +1,29 @@
+{
+  "note": "Test keys derived as keccak256(utf8(seed)). Public on purpose. Never fund them.",
+  "keys": {
+    "payer": {
+      "seed": "nirium-decision-v2 fixture key: payer",
+      "address": "0x18d02b7F05C163c3d8adF00FA7ff94960B1F7FA2"
+    },
+    "payer2": {
+      "seed": "nirium-decision-v2 fixture key: foreign payer",
+      "address": "0xB0A53358A22Ae380e4e144EAbE1e700Cec727F17"
+    },
+    "engine": {
+      "seed": "nirium-decision-v2 fixture key: engine",
+      "address": "0xbDf1b11D7Cf12a1B804d28c362E3cfF22411C6D5"
+    },
+    "engine2": {
+      "seed": "nirium-decision-v2 fixture key: other engine",
+      "address": "0xD34B1F391fA4E35DD0f15f5426117C9D9338d9d4"
+    },
+    "receiver": {
+      "seed": "nirium-decision-v2 fixture key: receiver",
+      "address": "0x2b24F7CB8a4cBe189E9206007C505a0683f206c5"
+    },
+    "recipient": {
+      "seed": "nirium-decision-v2 fixture key: recipient",
+      "address": "0xC0F7ddf85Be2322318a70987Da3Ef5B82C6fbc8C"
+    }
+  }
+}
