@@ -60,11 +60,11 @@
     "node": ">=20"
   },
   "dependencies": {
-    "viem": "2.58.7",
-    "@x402/core": "2.32.0",
-    "@x402/evm": "2.32.0",
-    "@x402/express": "2.32.0",
-    "@x402/fetch": "2.32.0",
+    "viem": "2.58.10",
+    "@x402/core": "2.33.0",
+    "@x402/evm": "2.33.0",
+    "@x402/express": "2.33.0",
+    "@x402/fetch": "2.33.0",
     "@noble/post-quantum": "0.7.1"
   },
   "peerDependencies": {
