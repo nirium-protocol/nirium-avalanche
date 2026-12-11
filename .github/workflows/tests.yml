@@ -32,6 +32,14 @@ jobs:
       - name: Pre-sign policy (19 tests, no network)
         working-directory: avalanche
         run: npm run test:policy
+      - name: Decision receipts v2 candidate (inventory, byte-for-byte regeneration, 46 fixtures, no network)
+        working-directory: avalanche
+        run: |
+          (cd .. && sha256sum -c --strict docs/decision-receipt-v2.sha256)
+          node make-decision-v2-fixtures.mjs
+          git diff --exit-code -- fixtures/decision-v2
+          test -z "$(git status --porcelain -- fixtures/decision-v2)"
+          npm run test:decision-v2
       - name: Post-quantum registry (artifact.json must be the bytecode of NiriumPqKeyRegistry.sol, solc 0.8.28)
         working-directory: avalanche/pq-registry
         run: npm run check

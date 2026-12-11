@@ -5,6 +5,17 @@ Nothing here is implemented yet.** These are proposed contract semantics. They a
 description of how KINEGuard or any other engine works today. The fixture tables below are
 documented scenarios, not executed conformance results.
 
+**Candidate 1 (11 Dec 2026), frozen.** This text, the fixture generator, the checker and the 46
+fixtures at tag [`decision-v2-candidate-1`](https://github.com/nirium-protocol/nirium-avalanche/tree/decision-v2-candidate-1)
+are the candidate. Their SHA-256 inventory is [`decision-receipt-v2.sha256`](decision-receipt-v2.sha256)
+(from the repo root: `sha256sum -c docs/decision-receipt-v2.sha256`). CI checks that inventory,
+regenerates the fixtures byte for byte and runs `npm run test:decision-v2` on every push. The
+specification was reviewed by @CodeDeityX at revision 4 in #57. Conformance is not demonstrated
+yet: that needs an independent verifier to run the 46 vectors and publish every result, including
+`failed`, `unverifiable`, `unavailable` and `not_checked`. If a run finds a discrepancy, this candidate
+stays as it is and a new revision documents the change; expected results are never edited after the
+fact.
+
 Revision 2 (11 Dec 2026) answers @CodeDeityX's review in
 [#57](https://github.com/nirium-protocol/nirium-avalanche/pull/57); revision 3 adds @septagos's
 independent pass in [nirium#593](https://github.com/nirium-protocol/nirium/issues/593); revision 4
@@ -562,3 +573,9 @@ From writing the fixtures:
 4. `validity_window` may be `unavailable` when no transfer is found.
 5. The fixture tables are now generated from the 46 fixture files (9 valid, 37 must fail or
    degrade), so the spec and the files cannot drift apart.
+
+## Candidate 1
+
+1. Frozen at tag `decision-v2-candidate-1`, with the SHA-256 inventory in `docs/decision-receipt-v2.sha256`.
+2. CI now runs the fixture checks: inventory, byte-for-byte regeneration, then `npm run test:decision-v2`.
+   No change to the contract, the fixtures or their expected results.
