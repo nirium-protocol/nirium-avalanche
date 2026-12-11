@@ -5,9 +5,10 @@ Nothing here is implemented yet.** These are proposed contract semantics. They a
 description of how KINEGuard or any other engine works today. The fixture tables below are
 documented scenarios, not executed conformance results.
 
-Revision 2 (11 Dec 2026) answers the review in
-[#57](https://github.com/nirium-protocol/nirium-avalanche/pull/57) point by point; the
-change list is at the end.
+Revision 2 (11 Dec 2026) answers @CodeDeityX's review in
+[#57](https://github.com/nirium-protocol/nirium-avalanche/pull/57); revision 3 adds @septagos's
+independent pass in [nirium#593](https://github.com/nirium-protocol/nirium/issues/593). The change
+list is at the end.
 
 `nirium-decision-v1` has one signer, the payer. v2 adds a second, separate signature for the policy
 engine that made the decision, and it makes the verifier report each guarantee on its own. A valid
@@ -119,9 +120,15 @@ Normative checks, all required before any result is reported:
 
 The document carries `version`, `content_sha256`, both signatures and `network`, without `record`.
 Both signatures can be checked against their statements. Everything that lives in the record
-(outcome, policy, payer binding, intent) is `unavailable`, and so is `network`: without the record
-the network is not covered by any signature, so a same-family relabel (`eip155:43113` to
-`eip155:43114`) cannot be detected and must never be reported as checked.
+(outcome, policy, payer binding, intent) is `unavailable`.
+
+**Top-level fields that duplicate record content are ignored when the record is absent, never used
+as facts.** That covers the whole class, not one field: `network`, `engine.keyId` (stands in for
+`record.engine.keyId`) and `agent.key` (stands in for `record.intent.from`). Without the record the
+equalities in the normative checks cannot be enforced, so a same-family relabel (`eip155:43113` to
+`eip155:43114`), a swapped key id or a payer that is not the one in the record must never be reported
+as checked. The signatures still prove which keys signed `content_sha256`; they do not prove what
+that content says.
 
 ## Payment after a WARN
 
@@ -155,6 +162,8 @@ Normative checks:
 
 - The referenced WARN receipt must be presented, with its record, and must itself pass. A
   continuation whose `warnReceipt` matches no presented receipt is `unavailable`, never `verified`.
+  So is one whose WARN receipt was only presented hash-only: a pointer to a hash cannot show the
+  outcome, the payer or the payment, so none of the checks below can run.
 - The referenced receipt's outcome must be `WARN`. Pointing to `DENY`, `WAIT` or any other outcome
   fails: a payer's continuation does not override a denial or meet an approval that is still pending.
 - `agent.key == record.payer ==` the WARN receipt's `record.intent.from`. Another wallet cannot
@@ -209,6 +218,7 @@ The receiver keeps trust snapshots:
     {
       "id": "<engine id>",
       "keyId": "<key id>",
+      "thumbprint": "<RFC 7638 thumbprint of the key's JWK form>",
       "alg": "ed25519",
       "key": "<public key>",
       "policies": ["<policyId>"],
@@ -220,9 +230,14 @@ The receiver keeps trust snapshots:
 }
 ```
 
-- Fingerprint: `sha256:` + `sha256(canonical(snapshot))`. It binds the whole snapshot: keys, policy
-  scopes and revocations. A per-key thumbprint (RFC 7638 style) can be added next to it to name a
-  single key, but it does not replace the snapshot fingerprint.
+- Two identifiers, two jobs:
+  - **Snapshot fingerprint**, `sha256:` + `sha256(canonical(snapshot))`, binds the whole snapshot:
+    keys, policy scopes and revocations. It goes in the verification record, so a past check names
+    exactly which unedited snapshot it used.
+  - **Key thumbprint** (RFC 7638), on each key entry, is the stable name of one key across
+    snapshots. The same key appears in successive snapshots under different snapshot fingerprints,
+    so key history and revocation are resolved by thumbprint. This is the per-key form
+    x402-foundation/wg-identity#56 is converging on.
 - A snapshot is never edited; a change makes a new snapshot with a new fingerprint.
 
 What a verifier may claim, from narrowest to strongest:
@@ -344,7 +359,7 @@ Must fail or degrade (unlisted results as in the closest valid case):
 | F19 | Hash-only, `network` relabeled within the same family | `network` U, never V |
 | F20 | Extra `pq`, `slh` or unknown signature field | `document` F |
 | F21 | v2 document given unchanged to each released v1 verifier | rejected as unknown version |
-| F22 | Downgrade: `version` set to `nirium-decision-v1`, engine block removed, record unchanged | fails on each released v1 verifier: the payer signed `nirium-decision-v2:payer:...`, not `nirium-audit-v1:...` |
+| F22 | Downgrade: `version` set to `nirium-decision-v1`, engine block removed, record unchanged | fails cryptographically on each released v1 verifier (not flagged, not skipped): the payer signed `nirium-decision-v2:payer:...`, so no v1-domain statement over those bytes matches the signature |
 | F23 | Outer `version` differs from `record.version` | `document` F |
 | F24 | Continuation signed by the engine | `payer_approved_after_warn` F |
 | F25 | Continuation pointing to a `DENY` or `WAIT` | `payer_approved_after_warn` F |
@@ -353,20 +368,24 @@ Must fail or degrade (unlisted results as in the closest valid case):
 | F28 | Continuation with a different `payloadHash` or `nonce` | `payer_approved_after_warn` F |
 | F29 | Continuation whose `warnReceipt` matches no receipt shown | `payer_approved_after_warn` U |
 | F30 | Facilitator response only, transaction not found on the network | `facilitator_claim` V, `submission_observed` ? |
+| F31 | Continuation whose WARN receipt was only presented hash-only | `payer_approved_after_warn` U |
+| F32 | Hash-only document whose outer `engine.keyId` or `agent.key` was swapped | signatures checked against the keys shown; `engine_trust` U, payer binding U; never reported as checked |
 
 "Each released v1 verifier" in F21 and F22 means the v1 decision verifiers in nirium-avalanche,
 nirium-base, nirium-arbitrum and nirium-solana, listed with their versions when the fixtures run.
 
 ## Answers to the open questions (from review)
 
-1. **Fingerprint:** whole-snapshot fingerprint, because it binds scopes and revocations. Per-key
-   thumbprints are complementary.
+1. **Fingerprint:** both, with separate jobs. The whole-snapshot fingerprint goes in the
+   verification record (which snapshot, unedited); the RFC 7638 thumbprint goes on each key entry
+   (which key, across snapshots).
 2. **Anchors:** an independently checked ledger anchor or RFC 3161 timestamp, covering
    `document_sha256`. It proves existence no later than a bound, not the engine's execution time.
 3. **Receiver verification record:** it must be signed (and anchored) to claim historical receiver
    acceptance. Unsigned, it only supports local reproducibility.
-4. **WARN without a continuation:** the WARN receipt alone evidences the advisory outcome. Absence of
-   a continuation is not proof of nonpayment.
+4. **WARN without a continuation:** the WARN receipt alone evidences the advisory outcome. There is
+   no signed "did not pay" document: absence is a state the chain or the receiver observes, not a
+   fact anyone can sign, and it is not proof of nonpayment.
 
 ## What it does not prove
 
@@ -390,3 +409,15 @@ which ones it could not.
    against every released v1 verifier (F21 to F23).
 6. Hash-only `network` reported as `unavailable` (F19); typed per-result schema; exact expected
    statuses per fixture; canonical bytes pinned and aligned with RFC 8785.
+
+## Changes in revision 3
+
+From @septagos's independent pass in nirium#593:
+
+1. Hash-only exposure handled as a class: every top-level field that duplicates record content is
+   ignored without the record, including the `engine.keyId` and `agent.key` equalities (F32).
+2. A continuation that points to a WARN presented only as a hash is `unavailable` (F31).
+3. Fingerprint roles split: snapshot fingerprint in the verification record, RFC 7638 thumbprint on
+   each key entry.
+4. F22 states that the downgrade must fail cryptographically, not be flagged or skipped.
+5. Answer 4 states that there is no signed "did not pay" document.
