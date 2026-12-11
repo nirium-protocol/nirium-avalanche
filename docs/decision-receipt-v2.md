@@ -7,8 +7,8 @@ documented scenarios, not executed conformance results.
 
 Revision 2 (11 Dec 2026) answers @CodeDeityX's review in
 [#57](https://github.com/nirium-protocol/nirium-avalanche/pull/57); revision 3 adds @septagos's
-independent pass in [nirium#593](https://github.com/nirium-protocol/nirium/issues/593). The change
-list is at the end.
+independent pass in [nirium#593](https://github.com/nirium-protocol/nirium/issues/593); revision 4
+closes @CodeDeityX's second pass on revision 2. The change list is at the end.
 
 `nirium-decision-v1` has one signer, the payer. v2 adds a second, separate signature for the policy
 engine that made the decision, and it makes the verifier report each guarantee on its own. A valid
@@ -56,6 +56,10 @@ Two hashes are used:
     "validity": {
       "notBefore": "<RFC 3339 UTC, as stated by the engine>",
       "notAfter": "<RFC 3339 UTC, as stated by the engine>"
+    },
+    "freshness": {
+      "network": "<CAIP-2 of the chain the block comes from>",
+      "blockHash": "<hash of a recent block, optional>"
     },
     "intent": {
       "amount": "10000",
@@ -119,8 +123,10 @@ Normative checks, all required before any result is reported:
 ### Hash-only mode
 
 The document carries `version`, `content_sha256`, both signatures and `network`, without `record`.
-Both signatures can be checked against their statements. Everything that lives in the record
-(outcome, policy, payer binding, intent) is `unavailable`.
+Both signatures can be checked against their statements, and the envelope (version, field set,
+statement format) can be checked. `record_binding`, which covers the hash match and every equality
+that needs the record, is `unavailable`, and so is everything else that lives in the record
+(outcome, policy, payer binding, intent).
 
 **Top-level fields that duplicate record content are ignored when the record is absent, never used
 as facts.** That covers the whole class, not one field: `network`, `engine.keyId` (stands in for
@@ -176,8 +182,12 @@ Normative checks:
 
 What the order of events can and cannot show:
 
-- Because the continuation commits the WARN receipt's `content_sha256`, its content was formed after
-  the WARN record existed. It says nothing about when the WARN signatures were made.
+- The `warnReceipt` hash identifies which WARN record the continuation is about. It establishes no
+  order in time: anyone who knows the WARN record's content can compute that hash, before or after
+  the engine signed it.
+- An order between the WARN and the continuation is established only by anchors of both
+  `document_sha256` values, and only when the WARN's anchor is earlier than the continuation's
+  lower bound (its own `freshness`, if any). Otherwise the order is `unverifiable`.
 - `decidedAt` is the payer's own statement. Whether the continuation existed before the payment is
   established only by an anchor of the continuation's `document_sha256` earlier than the transfer
   time.
@@ -193,13 +203,19 @@ There are three different times, and none is used for another:
 | --- | --- | --- |
 | Claimed decision time | `record.validity` (and `decidedAt` on a continuation) | Only what the signer stated. Never verified |
 | Transfer time | Block time of the transfer bound with `payment-binding-v1` | When the transfer happened. Nothing about when the receipt was signed |
-| Receipt exists by | An anchor of `document_sha256`: a ledger transaction carrying it, or an RFC 3161 timestamp over it, checked independently | The full signed document existed no later than that time. Not when the engine actually ran |
+| Receipt exists by | An anchor of `document_sha256`: a ledger transaction carrying it, or an RFC 3161 timestamp over it, checked independently | The full signed document existed no later than that time (upper bound). Not when the engine actually ran |
+| Receipt formed after | `record.freshness.blockHash`, a block the verifier confirms on `freshness.network` | The record, and so both signatures over it, were made after that block (lower bound). Nothing about the upper side |
 
 - An anchor must cover `document_sha256`, which includes both signatures. An anchor of
   `content_sha256` alone proves the record bytes existed, not that either signature did, so it does
   not count.
-- An anchor gives an upper bound only. A receipt signed after a payment and given an earlier
-  `validity` looks exactly like an honest one unless an anchor earlier than the transfer exists.
+- An anchor gives an upper bound only, and `freshness` gives a lower bound only. A signing time is
+  pinned to an interval only when both exist.
+- A receipt signed after a payment and given an earlier `validity` looks exactly like an honest one
+  unless an anchor earlier than the transfer exists. An anchor later than the transfer does not show
+  the opposite: the receipt may have been signed before the payment and anchored afterwards. Only
+  a lower bound later than the transfer (a `freshness` block after it) shows the receipt was made
+  after the payment.
 - Anchoring stays optional. A receipt without one is reported as `unanchored`, not rejected and not
   passed as anchored.
 
@@ -240,39 +256,65 @@ The receiver keeps trust snapshots:
     x402-foundation/wg-identity#56 is converging on.
 - A snapshot is never edited; a change makes a new snapshot with a new fingerprint.
 
+The signing time is only known as an interval, `[receipt_formed_after, receipt_exists_by]`, and
+either end may be missing. Key validity is judged against that interval, never against a single
+point:
+
+- `verified` only when the whole interval is known and falls inside the key's validity: `validFrom`
+  at or before `receipt_formed_after`, and `receipt_exists_by` earlier than `revokedAt` and
+  `validUntil` (when present).
+- `failed` when the whole interval falls outside it: `receipt_exists_by` earlier than `validFrom`,
+  or `receipt_formed_after` at or after `revokedAt` or `validUntil`.
+- `unverifiable` in every other case, including a missing end of the interval, unless the claim is
+  narrowed to `verification_time` (below).
+
 What a verifier may claim, from narrowest to strongest:
 
 1. **Evaluated under snapshot S at time T.** Always available when S can be fetched. The result
-   names S and T and the basis of T: `verification_time` (the moment of the check) or
-   `receipt_exists_by` (an anchored upper bound). With `verification_time`, the claim is "accepted
-   now under S", nothing historical.
+   names S and the basis: `verification_time` (the key is valid in S at the moment of the check) or
+   `signing_interval` (the rules above). With `verification_time`, the claim is "accepted now under
+   S", nothing historical, and it does not use the receipt's time at all.
 2. **Historical receiver acceptance.** Only when the receiver produced a verification record (below)
    that is signed by the receiver and whose `document_sha256` is anchored. Then a later reader can
    show which snapshot the receiver used and that the record existed by the anchor time. A
    content-addressed snapshot alone proves what S says, not that S was the one in force.
 
-Revocation is judged against `receipt_exists_by`:
+Always, whatever the basis:
 
-- `revokedAt` later than `receipt_exists_by`: the key was not revoked when the receipt was signed.
-- `revokedAt` at or before `receipt_exists_by`: the receipt may have been signed before or after the
-  revocation, so `engine_trust` is `unverifiable`, not `failed` and not `verified`.
-- No anchor and the key has a `revokedAt` in S: `unverifiable`.
 - Key not in S, or `record.engine.policyId` outside the key's `policies`: `failed`.
 - S cannot be fetched: `unavailable`.
+- With basis `verification_time`, a key revoked or expired in S is `failed` for "accepted now";
+  that says nothing about whether it was valid when the receipt was signed.
 
 ### Receiver verification record
+
+Same shape as the other documents, so the signed bytes are exact:
 
 ```json
 {
   "version": "nirium-verification-v1",
-  "decision": "<document_sha256 of the decision receipt>",
-  "trustSnapshot": "sha256:<fingerprint>",
-  "verifier": "<tool and version>",
-  "checkedAt": "<RFC 3339 UTC, as stated by the receiver>",
-  "results": { "engine_signature": { "status": "verified", "evidence": "..." } },
-  "receiver": { "alg": "...", "key": "...", "signature": "...", "statement": "nirium-verification-v1:receiver:<sha256 of canonical(record without receiver)>" }
+  "content_sha256": "<sha256 hex of canonical(record)>",
+  "record": {
+    "version": "nirium-verification-v1",
+    "decision": "<document_sha256 of the decision receipt>",
+    "trustSnapshot": "sha256:<snapshot fingerprint>",
+    "verifier": "<tool and version>",
+    "checkedAt": "<RFC 3339 UTC, as stated by the receiver>",
+    "results": { "engine_signature": { "status": "verified", "evidence": "..." } }
+  },
+  "receiver": {
+    "alg": "ed25519 | eip191-secp256k1",
+    "key": "<receiver public key or address>",
+    "signature": "<base64 | 0x hex>",
+    "statement": "nirium-verification-v1:receiver:<content_sha256>"
+  }
 }
 ```
+
+- `content_sha256 = sha256(canonical(record))`; the receiver signs the UTF-8 statement, the same way
+  the payer and the engine do. `version == record.version`. No other top-level fields.
+- An anchor for it covers its `document_sha256`, as with decision receipts.
+- `receiver` is optional. Without it the document has the same fields minus `receiver`.
 
 Unsigned, it records a local conclusion that can be reproduced. Signed and anchored, it is the
 evidence for historical receiver acceptance. It is never signed by the engine or the payer.
@@ -284,11 +326,12 @@ another. The allowed statuses differ per result:
 
 | Result | Statuses | Extra fields | What `verified` means | Checked against |
 | --- | --- | --- | --- | --- |
-| `document` | verified, failed | | Version, hashes, statements, field set and the normative checks above pass | The document |
+| `envelope` | verified, failed | | Version, field set and statement format are valid, and both statements name `content_sha256` | The document |
+| `record_binding` | verified, failed, unavailable | | `content_sha256` matches the record and every equality in the normative checks holds | The record |
 | `network` | verified, unavailable | `value` | The network is inside the signed record | `record.intent.network` |
 | `engine_signature` | verified, failed | | The engine key signed `nirium-decision-v2:engine:<hash>` | `engine.key` |
 | `engine_outcome` | verified, unavailable | `value` | The outcome is the one the engine signed | `record.decision.outcome` |
-| `engine_trust` | verified, failed, unverifiable, unavailable | `snapshot`, `at`, `basis` | The key is in snapshot S for this policy, valid and not revoked at T | Trust snapshot |
+| `engine_trust` | verified, failed, unverifiable, unavailable | `snapshot`, `basis`, `interval` | Under snapshot S, the key covers this policy and is valid for the whole basis (now, or the signing interval) | Trust snapshot and the time results |
 | `historical_acceptance` | verified, unavailable | `snapshot`, `existsBy` | A receiver-signed, anchored verification record names S for this decision | Verification record + anchor |
 | `payer_signature` | verified, failed | | The payer key signed `nirium-decision-v2:payer:<hash>` | `agent.key` |
 | `payer_approved_after_warn` | verified, failed, unavailable, not_applicable | | A valid continuation by the same payer for the same payment | Continuation document |
@@ -298,7 +341,8 @@ another. The allowed statuses differ per result:
 | `transfer_confirmed` | verified, failed, unavailable, not_applicable | | The transfer happened exactly as authorized | Chain, via `payment-binding-v1` |
 | `transfer_time` | verified, unavailable, not_applicable | `at` | Block time of that transfer | Chain |
 | `receipt_exists_by` | verified, unanchored, failed | `at`, `anchor` | The full signed document existed by `at` | Anchor of `document_sha256` |
-| `decision_before_transfer` | verified, failed, unverifiable, not_applicable | | `receipt_exists_by.at` is earlier than `transfer_time.at` | Both times |
+| `receipt_formed_after` | verified, unavailable, failed | `at`, `block` | The record was made after block `block` | `record.freshness` and the chain |
+| `decision_before_transfer` | verified, unverifiable, failed, not_applicable | | `verified`: `receipt_exists_by.at` is earlier than `transfer_time.at`. `failed`: `receipt_formed_after.at` is later than `transfer_time.at`. Otherwise `unverifiable` | All three times |
 | `validity_window` | verified, failed, not_applicable | | `transfer_time.at` is inside the engine's stated window | `record.validity` |
 
 Notes:
@@ -319,48 +363,51 @@ Each fixture ships the input documents, their canonical bytes and sha256, and th
 result object. The tables give the expected status of every result.
 
 Key: `V` verified, `F` failed, `?` unverifiable, `U` unavailable, `A` unanchored, `-` not_applicable.
-Columns: doc, net, eng_sig, outcome, trust (basis), hist, payer, cont, auth, fac, sub, xfer, xfer_t,
-exists, before, window.
+Columns: env (`envelope`), bind (`record_binding`), net, eng_sig, outcome, trust (basis), hist, payer,
+cont, auth, fac, sub, xfer, xfer_t, exists, formed (`receipt_formed_after`), before, window.
 
-| # | Case | doc | net | eng_sig | outcome | trust | hist | payer | cont | auth | fac | sub | xfer | xfer_t | exists | before | window |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| V1 | `ALLOWED`, paid, receipt anchored before the transfer | V | V | V | ALLOWED | V (exists_by) | U | V | - | V | V | V | V | V | V | V | V |
-| V2 | `ALLOWED`, paid, no anchor | V | V | V | ALLOWED | V (verification_time) | U | V | - | V | V | V | V | V | A | ? | V |
-| V3 | `DENY`, no anchor | V | V | V | DENY | V (verification_time) | U | V | - | - | - | - | - | - | A | - | - |
-| V4 | `WAIT`, no anchor | V | V | V | WAIT | V (verification_time) | U | V | - | - | - | - | - | - | A | - | - |
-| V5 | `WARN`, no continuation shown | V | V | V | WARN | V (verification_time) | U | V | U | - | - | - | - | - | A | - | - |
-| V6 | `WARN` + continuation + payment | V | V | V | WARN | V (verification_time) | U | V | V | V | V | V | V | V | A | ? | V |
-| V7 | Hash-only `DENY` | V | U | V | U | U | U | V | - | - | - | - | - | - | A | - | - |
-| V8 | `DENY`, anchored | V | V | V | DENY | V (exists_by) | U | V | - | - | - | - | - | - | V | - | - |
-| V9 | V8 + receiver-signed, anchored verification record | V | V | V | DENY | V (exists_by) | V | V | - | - | - | - | - | - | V | - | - |
+| # | Case | env | bind | net | eng_sig | outcome | trust | hist | payer | cont | auth | fac | sub | xfer | xfer_t | exists | formed | before | window |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| V1 | `ALLOWED`, paid, receipt with `freshness` and anchored before the transfer | V | V | V | V | ALLOWED | V (signing_interval) | U | V | - | V | V | V | V | V | V | V | V | V |
+| V2 | `ALLOWED`, paid, no anchor, no `freshness` | V | V | V | V | ALLOWED | V (verification_time) | U | V | - | V | V | V | V | V | A | U | ? | V |
+| V3 | `DENY`, no anchor | V | V | V | V | DENY | V (verification_time) | U | V | - | - | - | - | - | - | A | U | - | - |
+| V4 | `WAIT`, no anchor | V | V | V | V | WAIT | V (verification_time) | U | V | - | - | - | - | - | - | A | U | - | - |
+| V5 | `WARN`, no continuation shown | V | V | V | V | WARN | V (verification_time) | U | V | U | - | - | - | - | - | A | U | - | - |
+| V6 | `WARN` + continuation + payment | V | V | V | V | WARN | V (verification_time) | U | V | V | V | V | V | V | V | A | U | ? | V |
+| V7 | Hash-only `DENY` | V | U | U | V | U | U | U | V | - | - | - | - | - | - | A | U | - | - |
+| V8 | `DENY` with `freshness`, anchored | V | V | V | V | DENY | V (signing_interval) | U | V | - | - | - | - | - | - | V | V | - | - |
+| V9 | V8 + receiver-signed, anchored verification record | V | V | V | V | DENY | V (signing_interval) | V | V | - | - | - | - | - | - | V | V | - | - |
+
+In V7, `payer` means the payer key shown signed the statement; who that key is supposed to be lives
+in the record, so the binding is `U`.
 
 Must fail or degrade (unlisted results as in the closest valid case):
 
 | # | Change | Expected |
 | --- | --- | --- |
-| F1 | Amount altered in `record` | `document` F (hash mismatch) |
-| F2 | Outcome altered | `document` F |
+| F1 | Amount altered in `record` | `record_binding` F (hash mismatch) |
+| F2 | Outcome altered | `record_binding` F |
 | F3 | Engine signature swapped for another engine's | `engine_signature` F |
 | F4 | Payer signature altered | `payer_signature` F |
-| F5 | `engine.keyId` differs from `record.engine.keyId` | `document` F |
+| F5 | `engine.keyId` differs from `record.engine.keyId` | `record_binding` F |
 | F6 | Engine key not in the snapshot | `engine_trust` F |
 | F7 | `record.engine.policyId` outside the key's `policies` | `engine_trust` F |
-| F8 | Key revoked after the anchored `receipt_exists_by` | `engine_trust` V |
-| F9 | Key revoked at or before `receipt_exists_by` | `engine_trust` ? |
+| F8 | Key revoked after `receipt_exists_by`, `validFrom` before `receipt_formed_after` | `engine_trust` V (signing_interval) |
+| F9 | Key revoked between `receipt_formed_after` and `receipt_exists_by` | `engine_trust` ? |
 | F10 | Key revoked, receipt unanchored | `engine_trust` ? |
 | F11 | Trust snapshot cannot be fetched | `engine_trust` U |
 | F12 | Snapshot replaced later: new snapshot adds a `revokedAt` before the original check; a receiver-signed anchored record names the old one | under the new snapshot `engine_trust` ?; `historical_acceptance` V for the old snapshot only |
 | F13 | Transfer time after `notAfter` | `validity_window` F |
 | F14 | Late-signed receipt: signed after the transfer with a backdated window, no anchor | `validity_window` V, `decision_before_transfer` ? (the window proves nothing about signing time) |
-| F15 | Late-signed receipt, anchored after the transfer | `decision_before_transfer` F |
+| F15 | Receipt anchored after the transfer, no `freshness` | `decision_before_transfer` ? (it may have been signed before the payment and anchored later) |
 | F16 | Anchor covers `content_sha256`, signatures added later | `receipt_exists_by` A |
 | F17 | Backdated `DENY`, no anchor | signatures V, `receipt_exists_by` A |
-| F18 | Same record presented with another `network` outside it | `document` F |
+| F18 | Same record presented with another `network` outside it | `record_binding` F |
 | F19 | Hash-only, `network` relabeled within the same family | `network` U, never V |
-| F20 | Extra `pq`, `slh` or unknown signature field | `document` F |
+| F20 | Extra `pq`, `slh` or unknown signature field | `envelope` F |
 | F21 | v2 document given unchanged to each released v1 verifier | rejected as unknown version |
 | F22 | Downgrade: `version` set to `nirium-decision-v1`, engine block removed, record unchanged | fails cryptographically on each released v1 verifier (not flagged, not skipped): the payer signed `nirium-decision-v2:payer:...`, so no v1-domain statement over those bytes matches the signature |
-| F23 | Outer `version` differs from `record.version` | `document` F |
+| F23 | Outer `version` differs from `record.version` | `record_binding` F |
 | F24 | Continuation signed by the engine | `payer_approved_after_warn` F |
 | F25 | Continuation pointing to a `DENY` or `WAIT` | `payer_approved_after_warn` F |
 | F26 | Continuation signed by a different wallet than the WARN payer | `payer_approved_after_warn` F |
@@ -369,6 +416,11 @@ Must fail or degrade (unlisted results as in the closest valid case):
 | F29 | Continuation whose `warnReceipt` matches no receipt shown | `payer_approved_after_warn` U |
 | F30 | Facilitator response only, transaction not found on the network | `facilitator_claim` V, `submission_observed` ? |
 | F31 | Continuation whose WARN receipt was only presented hash-only | `payer_approved_after_warn` U |
+| F33 | Late-signed receipt: `freshness` block later than the transfer | `decision_before_transfer` F |
+| F34 | Anchored receipt, no `freshness`, key with a `validFrom` | `engine_trust` ? with basis `signing_interval` (the anchor is an upper bound and cannot show signing after `validFrom`) |
+| F35 | `receipt_exists_by` earlier than the key's `validFrom` | `engine_trust` F |
+| F36 | Continuation and WARN both unanchored | order between them `unverifiable`; the `warnReceipt` reference is not used as evidence of order |
+| F37 | Verification record whose `content_sha256` does not match its record, or whose receiver statement names another hash | verification record rejected; `historical_acceptance` U |
 | F32 | Hash-only document whose outer `engine.keyId` or `agent.key` was swapped | signatures checked against the keys shown; `engine_trust` U, payer binding U; never reported as checked |
 
 "Each released v1 verifier" in F21 and F22 means the v1 decision verifiers in nirium-avalanche,
@@ -421,3 +473,18 @@ From @septagos's independent pass in nirium#593:
    each key entry.
 4. F22 states that the downgrade must fail cryptographically, not be flagged or skipped.
 5. Answer 4 states that there is no signed "did not pay" document.
+
+## Changes in revision 4
+
+From @CodeDeityX's second pass on revision 2:
+
+1. An anchor after the transfer no longer counts as proof of late signing: F15 is `unverifiable`.
+   Late signing is shown only by a lower bound after the transfer, from the new optional
+   `record.freshness` block hash (F33).
+2. Key validity is judged against the signing interval `[receipt_formed_after, receipt_exists_by]`;
+   an upper bound alone cannot show signing after `validFrom` (F34, F35).
+3. `document` split into `envelope` and `record_binding`, so hash-only (V7) no longer reports full
+   document validation.
+4. `nirium-verification-v1` now has exact signed bytes: `record`, `content_sha256` and a receiver
+   statement over it (F37).
+5. The `warnReceipt` reference is no longer read as evidence of order; order needs anchors (F36).
