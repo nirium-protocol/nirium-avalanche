@@ -79,6 +79,19 @@ for (const { id, file } of index) {
     if (e[k].snapshot && e[k].snapshot !== `sha256:${sha(i.trustSnapshot)}`) fail(id, `${k}.snapshot is not the given snapshot`);
   }
 
+  // 9. the dependency rules in "Results": a result whose inputs failed reads not_checked.
+  const order = ["envelope", "record_binding", "network", "engine_signature", "engine_outcome",
+    "engine_trust_now", "engine_trust_at_signing", "historical_acceptance", "payer_signature",
+    "payer_approved_after_warn", "warn_before_continuation", "payment_authorization", "facilitator_claim",
+    "submission_observed", "transfer_confirmed", "transfer_time", "receipt_exists_by", "receipt_formed_after",
+    "decision_before_transfer", "validity_window"];
+  const st = (k) => e[k]?.status;
+  const mustNC = (keys, why) => { for (const k of keys) if (k in e && st(k) !== "not_checked") fail(id, `${k} is ${st(k)}, but ${why} requires not_checked`); };
+  if (st("envelope") === "failed") mustNC(order.filter((k) => k !== "envelope"), "envelope failed");
+  if (st("record_binding") === "failed") mustNC(order.slice(order.indexOf("record_binding") + 1), "record_binding failed");
+  if (st("engine_signature") === "failed") mustNC(["engine_outcome", "engine_trust_now", "engine_trust_at_signing", "historical_acceptance"], "engine_signature failed");
+  if (["failed", "unavailable"].includes(st("payer_approved_after_warn"))) mustNC(["warn_before_continuation"], `payer_approved_after_warn ${st("payer_approved_after_warn")}`);
+
   // 8. this repo's released v1 verifier rejects every v2 (or downgraded) decision document.
   const v1 = await verifyDecision(d);
   if (v1.ok) fail(id, "v1 verifier accepted the document");

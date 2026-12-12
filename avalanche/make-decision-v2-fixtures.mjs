@@ -234,7 +234,7 @@ async function main() {
 
   // V5: WARN, no continuation shown.
   const v5 = await refusalCase("V5", "WARN", "recipient first seen 2 minutes ago");
-  add("V5", "WARN, no continuation shown", v5.inputs, { ...v5.e, payer_approved_after_warn: r(S.U) },
+  add("V5", "WARN, no continuation shown", v5.inputs, { ...v5.e, payer_approved_after_warn: r(S.U), warn_before_continuation: r(S.NC) },
     "Absence of a continuation is not proof that nothing was paid.");
 
   // V6: WARN + continuation + payment.

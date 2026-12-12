@@ -5,6 +5,14 @@ Nothing here is implemented yet.** These are proposed contract semantics. They a
 description of how KINEGuard or any other engine works today. The fixture tables below are
 documented scenarios, not executed conformance results.
 
+**Candidate 2 (12 Dec 2026).** Revision 6 fixes one expected result found by @CodeDeityX's
+independent verifier (AION): in V5, `warn_before_continuation` was `not_applicable`, but the dependency
+rule in "Results" makes it `not_checked` when `payer_approved_after_warn` is `unavailable`. The checker
+now enforces every dependency rule on all 46 fixtures, so this class of mistake fails CI. The
+candidate is tag [`decision-v2-candidate-2`](https://github.com/nirium-protocol/nirium-avalanche/tree/decision-v2-candidate-2),
+with the inventory in [`decision-receipt-v2.sha256`](decision-receipt-v2.sha256). Candidate 1 stays as
+published, so runs already made against it remain comparable.
+
 **Candidate 1 (11 Dec 2026), frozen.** This text, the fixture generator, the checker and the 46
 fixtures at tag [`decision-v2-candidate-1`](https://github.com/nirium-protocol/nirium-avalanche/tree/decision-v2-candidate-1)
 are the candidate. Their SHA-256 inventory is [`decision-receipt-v2.sha256`](decision-receipt-v2.sha256)
@@ -456,7 +464,7 @@ Expected status of every result (`V` verified, `F` failed, `?` unverifiable, `U`
 | V2 | V | V | V eip155:43113 | V | V ALLOWED | V | ? | U | V | - | - | V | V | V | V | V | A | U | ? | V |
 | V3 | V | V | V eip155:43113 | V | V DENY | V | ? | U | V | - | - | - | - | - | - | - | A | U | - | - |
 | V4 | V | V | V eip155:43113 | V | V WAIT | V | ? | U | V | - | - | - | - | - | - | - | A | U | - | - |
-| V5 | V | V | V eip155:43113 | V | V WARN | V | ? | U | V | U | - | - | - | - | - | - | A | U | - | - |
+| V5 | V | V | V eip155:43113 | V | V WARN | V | ? | U | V | U | NC | - | - | - | - | - | A | U | - | - |
 | V6 | V | V | V eip155:43113 | V | V WARN | V | ? | U | V | V | ? | V | V | V | V | V | A | U | ? | V |
 | V7 | V | U | U | V | U | U | U | U | V | - | - | - | - | - | - | - | A | U | - | - |
 | V8 | V | V | V eip155:43113 | V | V DENY | V | V | U | V | - | - | - | - | - | - | - | V | V | - | - |
@@ -579,3 +587,11 @@ From writing the fixtures:
 1. Frozen at tag `decision-v2-candidate-1`, with the SHA-256 inventory in `docs/decision-receipt-v2.sha256`.
 2. CI now runs the fixture checks: inventory, byte-for-byte regeneration, then `npm run test:decision-v2`.
    No change to the contract, the fixtures or their expected results.
+
+## Changes in revision 6
+
+1. V5 expected `warn_before_continuation` changed from `not_applicable` to `not_checked`, as the
+   dependency rule requires. Found by @CodeDeityX's independent verifier; no other fixture breaks a
+   dependency rule.
+2. The checker enforces the four dependency rules in "Results" on every fixture.
+3. Frozen as `decision-v2-candidate-2`. Candidate 1 is unchanged.

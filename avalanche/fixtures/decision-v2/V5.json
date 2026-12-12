@@ -156,7 +156,7 @@
       "status": "unavailable"
     },
     "warn_before_continuation": {
-      "status": "not_applicable"
+      "status": "not_checked"
     },
     "payment_authorization": {
       "status": "not_applicable"
