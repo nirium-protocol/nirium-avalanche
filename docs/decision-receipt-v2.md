@@ -5,6 +5,15 @@ Nothing here is implemented yet.** These are proposed contract semantics. They a
 description of how KINEGuard or any other engine works today. The fixture tables below are
 documented scenarios, not executed conformance results.
 
+**Candidate 3 (12 Dec 2026).** Revision 7 makes two rules explicit after @CodeDeityX shared the
+full list of 110 differences his AION verifier found against candidate 1. No expected result changes,
+so every run made against candidate 2 stays valid against candidate 3. One of the 110 was the V5
+error fixed in revision 6. Four point to a real gap: V5 is a WARN with no payment shown, and the spec
+only said that a refusal makes the payment results `not_applicable`. The other 105 already follow
+from rules the text states. The most common pattern (59 rows) read an `unavailable` input as a
+failed one, which the wording allowed, so that is now explicit too. The checker enforces both rules,
+and the candidate is tag `decision-v2-candidate-3`.
+
 **Candidate 2 (12 Dec 2026).** Revision 6 fixes one expected result found by @CodeDeityX's
 independent verifier (AION): in V5, `warn_before_continuation` was `not_applicable`, but the dependency
 rule in "Results" makes it `not_checked` when `payer_approved_after_warn` is `unavailable`. The checker
@@ -351,6 +360,11 @@ A result whose inputs failed is not evaluated and reads `not_checked`; it never 
   `historical_acceptance` are `not_checked`.
 - `payer_approved_after_warn` failed or unavailable: `warn_before_continuation` is `not_checked`.
 
+An `unavailable` input is not a failed one. It never turns a later result into `not_checked`,
+except where a rule above names `unavailable` (the last one). A hash-only document, for example,
+reports what lives in the record as `unavailable`, not `not_checked`. `not_checked` appears only where
+one of these rules asks for it.
+
 | Result | Statuses | Extra fields | What `verified` means | Checked against |
 | --- | --- | --- | --- | --- |
 | `envelope` | verified, failed | | Version, field set and statement format are valid, and both statements name `content_sha256` | The document |
@@ -378,7 +392,9 @@ Notes:
 
 - `validity_window` only says the payment happened inside the window the engine wrote. It says
   nothing about when the engine wrote it; that is `decision_before_transfer`.
-- A refusal has no payment, so the payment results and `validity_window` are `not_applicable`.
+- When no payment is presented (no payment authorization and no facilitator response), the payment
+  results, `decision_before_transfer` and `validity_window` are `not_applicable`, whatever the
+  outcome: a refusal, a WARN with no continuation shown, or a hash-only document.
   A `DENY` or `WAIT` receipt documents what the signers declared. It does not prove that the payment
   was impossible through any other route.
 - A WARN with no continuation shown reports `payer_approved_after_warn` as `unavailable`. The absence
@@ -595,3 +611,13 @@ From writing the fixtures:
    dependency rule.
 2. The checker enforces the four dependency rules in "Results" on every fixture.
 3. Frozen as `decision-v2-candidate-2`. Candidate 1 is unchanged.
+
+## Changes in revision 7
+
+1. No payment presented: the payment results, `decision_before_transfer` and `validity_window` are
+   `not_applicable` for any outcome, not only for a refusal. Before, a WARN with no payment (V5) had
+   no sentence that said so. Found from @CodeDeityX's list of 110 AION differences on candidate 1.
+2. An `unavailable` input never produces `not_checked` unless a dependency rule names `unavailable`.
+3. The checker enforces both: `not_checked` only where a dependency rule requires it, and
+   `not_applicable` payment results when no payment input is given.
+4. No expected result changed. Frozen as `decision-v2-candidate-3`; candidates 1 and 2 are unchanged.

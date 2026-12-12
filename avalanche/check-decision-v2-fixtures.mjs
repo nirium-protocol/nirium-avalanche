@@ -92,6 +92,23 @@ for (const { id, file } of index) {
   if (st("engine_signature") === "failed") mustNC(["engine_outcome", "engine_trust_now", "engine_trust_at_signing", "historical_acceptance"], "engine_signature failed");
   if (["failed", "unavailable"].includes(st("payer_approved_after_warn"))) mustNC(["warn_before_continuation"], `payer_approved_after_warn ${st("payer_approved_after_warn")}`);
 
+  // 10. not_checked only where a dependency rule asks for it. An unavailable input (hash-only
+  // record_binding, a snapshot that cannot be fetched) never turns a later result into not_checked.
+  const needNC = new Set();
+  if (st("envelope") === "failed") order.filter((k) => k !== "envelope").forEach((k) => needNC.add(k));
+  if (st("record_binding") === "failed") order.slice(order.indexOf("record_binding") + 1).forEach((k) => needNC.add(k));
+  if (st("engine_signature") === "failed") ["engine_outcome", "engine_trust_now", "engine_trust_at_signing", "historical_acceptance"].forEach((k) => needNC.add(k));
+  if (["failed", "unavailable"].includes(st("payer_approved_after_warn"))) needNC.add("warn_before_continuation");
+  for (const k of order) if (st(k) === "not_checked" && !needNC.has(k)) fail(id, `${k} is not_checked, but no dependency rule requires it`);
+
+  // 11. no payment presented: the payment results and validity_window are not_applicable,
+  // whatever the outcome (a refusal, a WARN with no continuation, a hash-only document).
+  const paymentResults = ["payment_authorization", "facilitator_claim", "submission_observed", "transfer_confirmed",
+    "transfer_time", "decision_before_transfer", "validity_window"];
+  if (!i.paymentAuthorization && !i.facilitatorResponse) {
+    for (const k of paymentResults) if (!needNC.has(k) && st(k) !== "not_applicable") fail(id, `${k} is ${st(k)}, but no payment was presented`);
+  }
+
   // 8. this repo's released v1 verifier rejects every v2 (or downgraded) decision document.
   const v1 = await verifyDecision(d);
   if (v1.ok) fail(id, "v1 verifier accepted the document");
