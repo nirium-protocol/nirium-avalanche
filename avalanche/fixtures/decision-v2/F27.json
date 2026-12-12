@@ -1,0 +1,306 @@
+{
+  "spec": "docs/decision-receipt-v2.md",
+  "status": "spec-derived, not executed conformance",
+  "id": "F27",
+  "title": "Continuation with a relabeled network",
+  "inputs": {
+    "decision": {
+      "version": "nirium-decision-v2",
+      "content_sha256": "3001aaf164a27723d0d25f845071f1ab836dfaed7ab8f2f563f127fd0cd01a89",
+      "record": {
+        "version": "nirium-decision-v2",
+        "decision": {
+          "outcome": "WARN",
+          "reason": "recipient first seen 2 minutes ago"
+        },
+        "engine": {
+          "id": "fixture-engine",
+          "keyId": "engine-key-1",
+          "policyId": "fixture-policy",
+          "policyVersion": "fixture-policy-1"
+        },
+        "validity": {
+          "notBefore": "2026-12-01T09:59:00Z",
+          "notAfter": "2026-12-01T10:10:00Z"
+        },
+        "intent": {
+          "amount": "10000",
+          "asset": "0x5425890298aed601595a70AB815c96711a31Bc65",
+          "contextHash": "c7bb954c771ff07d3dbf51ebd917866b2604fd3bb0e373f5beb72fb2faa3bfc3",
+          "decimals": 6,
+          "from": "0x18d02b7F05C163c3d8adF00FA7ff94960B1F7FA2",
+          "method": "GET",
+          "network": "eip155:43113",
+          "nonce": "0x1200695387c7f913b404e87f4d2613903fd5fc16dcb64df3b22ed1bc2ea1992c",
+          "payloadHash": "0x08756c05e1d85bd1ee0778a110de0b382183728c1acfdc1ae712a22013b2772a",
+          "resource": "https://api.example.test/paid",
+          "to": "0xC0F7ddf85Be2322318a70987Da3Ef5B82C6fbc8C"
+        },
+        "labels": [
+          "fixture"
+        ],
+        "purpose": {
+          "ref": "fixture-V6"
+        }
+      },
+      "engine": {
+        "alg": "eip191-secp256k1",
+        "keyId": "engine-key-1",
+        "key": "0xbDf1b11D7Cf12a1B804d28c362E3cfF22411C6D5",
+        "signature": "0x632d41338ae6537e252d293c1842a3811db75cf56ca7d076ddffaa455d1836d65e9fe56fa7dfafa9d2cf5392d2094fbf05cdd6d7b360dbc063cb5b06fd3778af1b",
+        "statement": "nirium-decision-v2:engine:3001aaf164a27723d0d25f845071f1ab836dfaed7ab8f2f563f127fd0cd01a89"
+      },
+      "agent": {
+        "alg": "eip191-secp256k1",
+        "key": "0x18d02b7F05C163c3d8adF00FA7ff94960B1F7FA2",
+        "signature": "0x546b213beb69fe046cc7b601802156331a44936f13697985165badf5c97f4ed502d09d89750ba1fdb83237d63f340d7174dac81220e6b79e3405d16ea4ffda981c",
+        "statement": "nirium-decision-v2:payer:3001aaf164a27723d0d25f845071f1ab836dfaed7ab8f2f563f127fd0cd01a89"
+      },
+      "network": "eip155:43113"
+    },
+    "continuation": {
+      "version": "nirium-warn-continuation-v1",
+      "content_sha256": "0b2a153eb818b847181d41fc643135b13f0ef9c109b892029fc21b3109ef5878",
+      "record": {
+        "version": "nirium-warn-continuation-v1",
+        "warnReceipt": "3001aaf164a27723d0d25f845071f1ab836dfaed7ab8f2f563f127fd0cd01a89",
+        "payer": "0x18d02b7F05C163c3d8adF00FA7ff94960B1F7FA2",
+        "network": "eip155:43114",
+        "payloadHash": "0x08756c05e1d85bd1ee0778a110de0b382183728c1acfdc1ae712a22013b2772a",
+        "nonce": "0x1200695387c7f913b404e87f4d2613903fd5fc16dcb64df3b22ed1bc2ea1992c",
+        "decidedAt": "2026-12-01T10:03:00Z",
+        "note": "fixture continuation"
+      },
+      "agent": {
+        "alg": "eip191-secp256k1",
+        "key": "0x18d02b7F05C163c3d8adF00FA7ff94960B1F7FA2",
+        "signature": "0xb818f19dc3bff4c7627f0702d842c64060cc595d3e99cf4b3799355f970fb1a34d6f98f89edec581a5cb806eb491ebd2c2ca3994ac1cd240c5e8e33f68effd1b1b",
+        "statement": "nirium-warn-continuation-v1:payer:0b2a153eb818b847181d41fc643135b13f0ef9c109b892029fc21b3109ef5878"
+      },
+      "network": "eip155:43114"
+    },
+    "paymentAuthorization": {
+      "typedData": {
+        "domain": {
+          "name": "USD Coin",
+          "version": "2",
+          "chainId": 43113,
+          "verifyingContract": "0x5425890298aed601595a70AB815c96711a31Bc65"
+        },
+        "types": {
+          "TransferWithAuthorization": [
+            {
+              "name": "from",
+              "type": "address"
+            },
+            {
+              "name": "to",
+              "type": "address"
+            },
+            {
+              "name": "value",
+              "type": "uint256"
+            },
+            {
+              "name": "validAfter",
+              "type": "uint256"
+            },
+            {
+              "name": "validBefore",
+              "type": "uint256"
+            },
+            {
+              "name": "nonce",
+              "type": "bytes32"
+            }
+          ]
+        },
+        "primaryType": "TransferWithAuthorization",
+        "message": {
+          "from": "0x18d02b7F05C163c3d8adF00FA7ff94960B1F7FA2",
+          "to": "0xC0F7ddf85Be2322318a70987Da3Ef5B82C6fbc8C",
+          "value": "10000",
+          "validAfter": "0",
+          "validBefore": "1796169600",
+          "nonce": "0x1200695387c7f913b404e87f4d2613903fd5fc16dcb64df3b22ed1bc2ea1992c"
+        }
+      },
+      "payloadHash": "0x08756c05e1d85bd1ee0778a110de0b382183728c1acfdc1ae712a22013b2772a",
+      "signature": "0xa421cfd28f901f8bdb5849940ba55d9c70845776012aaaa1210145a33718915b35d6df3467c17be02fd3483a543e739dd165e5b7bf6b8fcbc02ada8029fe9f811c"
+    },
+    "facilitatorResponse": {
+      "success": true,
+      "transaction": "0x2f35124a9524d07e3e0c1491fd21996068f8bbff534818e8f85b7006f5c2aca3",
+      "network": "eip155:43113"
+    },
+    "trustSnapshot": {
+      "version": "nirium-engine-trust-v1",
+      "engines": [
+        {
+          "id": "fixture-engine",
+          "keyId": "engine-key-1",
+          "thumbprint": "HGEzj58tP5LGa8dRJC2I5iy8bZ8ZgWJwKgeLR4dh8Ko",
+          "alg": "eip191-secp256k1",
+          "key": "0xbDf1b11D7Cf12a1B804d28c362E3cfF22411C6D5",
+          "policies": [
+            "fixture-policy"
+          ],
+          "validFrom": "2026-11-01T00:00:00Z"
+        }
+      ]
+    },
+    "chain": {
+      "synthetic": true,
+      "network": "eip155:43113",
+      "blocks": [
+        {
+          "number": 1000,
+          "hash": "0xf1bf4401e0c47cda28f30f7d6fffc70a2fdae5e10bfd7a030ffa375b3bfc1966",
+          "timestamp": "2026-12-01T10:00:00Z"
+        },
+        {
+          "number": 1002,
+          "hash": "0xa585bacfc3096a502498c9d110c9f5dfb7c7ce84e323fbf0094f514229c6e24e",
+          "timestamp": "2026-12-01T10:02:00Z"
+        },
+        {
+          "number": 1004,
+          "hash": "0x15bc60d7db97420acdadeb7fd00d07bdbfb4cdc6f7ec347e20ba8e65dc74bc48",
+          "timestamp": "2026-12-01T10:04:00Z"
+        },
+        {
+          "number": 1005,
+          "hash": "0xdbe1b9ed329d562d5db43327f88672787d1a0bef6fd023b8728bc355e54fc6bb",
+          "timestamp": "2026-12-01T10:05:00Z"
+        },
+        {
+          "number": 1025,
+          "hash": "0xba590c7ab99bafcd03f1cae78ad3744e3365114a8da45a14ef1405a287c20c52",
+          "timestamp": "2026-12-01T10:25:00Z"
+        },
+        {
+          "number": 1030,
+          "hash": "0xedafb7de4d7cdd04280e1788cd6e5d6a9578d7d542289dd32b1ee1da14c70b80",
+          "timestamp": "2026-12-01T10:30:00Z"
+        }
+      ],
+      "anchors": [],
+      "transactions": [
+        {
+          "hash": "0x2f35124a9524d07e3e0c1491fd21996068f8bbff534818e8f85b7006f5c2aca3",
+          "status": "included",
+          "block": 1004
+        }
+      ],
+      "transfers": [
+        {
+          "tx": "0x2f35124a9524d07e3e0c1491fd21996068f8bbff534818e8f85b7006f5c2aca3",
+          "block": 1004,
+          "timestamp": "2026-12-01T10:04:00Z",
+          "logIndex": 0,
+          "asset": "0x5425890298aed601595a70AB815c96711a31Bc65",
+          "from": "0x18d02b7F05C163c3d8adF00FA7ff94960B1F7FA2",
+          "to": "0xC0F7ddf85Be2322318a70987Da3Ef5B82C6fbc8C",
+          "value": "10000",
+          "authorizationNonce": "0x1200695387c7f913b404e87f4d2613903fd5fc16dcb64df3b22ed1bc2ea1992c"
+        }
+      ]
+    },
+    "verificationTime": "2026-12-20T00:00:00Z"
+  },
+  "expected": {
+    "envelope": {
+      "status": "verified"
+    },
+    "record_binding": {
+      "status": "verified"
+    },
+    "network": {
+      "status": "verified",
+      "value": "eip155:43113"
+    },
+    "engine_signature": {
+      "status": "verified"
+    },
+    "payer_signature": {
+      "status": "verified"
+    },
+    "engine_trust_now": {
+      "status": "verified",
+      "snapshot": "sha256:3d07ea90083ab6845e274a20839a65ded0ad86e08d6a7c2e1d82b15b1f912069"
+    },
+    "historical_acceptance": {
+      "status": "unavailable"
+    },
+    "engine_outcome": {
+      "status": "verified",
+      "value": "WARN"
+    },
+    "engine_trust_at_signing": {
+      "status": "unverifiable",
+      "snapshot": "sha256:3d07ea90083ab6845e274a20839a65ded0ad86e08d6a7c2e1d82b15b1f912069",
+      "interval": [
+        null,
+        null
+      ]
+    },
+    "payer_approved_after_warn": {
+      "status": "failed"
+    },
+    "warn_before_continuation": {
+      "status": "not_checked"
+    },
+    "payment_authorization": {
+      "status": "verified"
+    },
+    "facilitator_claim": {
+      "status": "verified",
+      "txHash": "0x2f35124a9524d07e3e0c1491fd21996068f8bbff534818e8f85b7006f5c2aca3"
+    },
+    "submission_observed": {
+      "status": "verified",
+      "source": "synthetic node"
+    },
+    "transfer_confirmed": {
+      "status": "verified"
+    },
+    "transfer_time": {
+      "status": "verified",
+      "at": "2026-12-01T10:04:00Z"
+    },
+    "receipt_exists_by": {
+      "status": "unanchored"
+    },
+    "receipt_formed_after": {
+      "status": "unavailable"
+    },
+    "decision_before_transfer": {
+      "status": "unverifiable"
+    },
+    "validity_window": {
+      "status": "verified"
+    }
+  },
+  "bytes": {
+    "decision.record": {
+      "canonical": "{\"decision\":{\"outcome\":\"WARN\",\"reason\":\"recipient first seen 2 minutes ago\"},\"engine\":{\"id\":\"fixture-engine\",\"keyId\":\"engine-key-1\",\"policyId\":\"fixture-policy\",\"policyVersion\":\"fixture-policy-1\"},\"intent\":{\"amount\":\"10000\",\"asset\":\"0x5425890298aed601595a70AB815c96711a31Bc65\",\"contextHash\":\"c7bb954c771ff07d3dbf51ebd917866b2604fd3bb0e373f5beb72fb2faa3bfc3\",\"decimals\":6,\"from\":\"0x18d02b7F05C163c3d8adF00FA7ff94960B1F7FA2\",\"method\":\"GET\",\"network\":\"eip155:43113\",\"nonce\":\"0x1200695387c7f913b404e87f4d2613903fd5fc16dcb64df3b22ed1bc2ea1992c\",\"payloadHash\":\"0x08756c05e1d85bd1ee0778a110de0b382183728c1acfdc1ae712a22013b2772a\",\"resource\":\"https://api.example.test/paid\",\"to\":\"0xC0F7ddf85Be2322318a70987Da3Ef5B82C6fbc8C\"},\"labels\":[\"fixture\"],\"purpose\":{\"ref\":\"fixture-V6\"},\"validity\":{\"notAfter\":\"2026-12-01T10:10:00Z\",\"notBefore\":\"2026-12-01T09:59:00Z\"},\"version\":\"nirium-decision-v2\"}",
+      "sha256": "3001aaf164a27723d0d25f845071f1ab836dfaed7ab8f2f563f127fd0cd01a89"
+    },
+    "decision.document": {
+      "canonical": "{\"agent\":{\"alg\":\"eip191-secp256k1\",\"key\":\"0x18d02b7F05C163c3d8adF00FA7ff94960B1F7FA2\",\"signature\":\"0x546b213beb69fe046cc7b601802156331a44936f13697985165badf5c97f4ed502d09d89750ba1fdb83237d63f340d7174dac81220e6b79e3405d16ea4ffda981c\",\"statement\":\"nirium-decision-v2:payer:3001aaf164a27723d0d25f845071f1ab836dfaed7ab8f2f563f127fd0cd01a89\"},\"content_sha256\":\"3001aaf164a27723d0d25f845071f1ab836dfaed7ab8f2f563f127fd0cd01a89\",\"engine\":{\"alg\":\"eip191-secp256k1\",\"key\":\"0xbDf1b11D7Cf12a1B804d28c362E3cfF22411C6D5\",\"keyId\":\"engine-key-1\",\"signature\":\"0x632d41338ae6537e252d293c1842a3811db75cf56ca7d076ddffaa455d1836d65e9fe56fa7dfafa9d2cf5392d2094fbf05cdd6d7b360dbc063cb5b06fd3778af1b\",\"statement\":\"nirium-decision-v2:engine:3001aaf164a27723d0d25f845071f1ab836dfaed7ab8f2f563f127fd0cd01a89\"},\"network\":\"eip155:43113\",\"record\":{\"decision\":{\"outcome\":\"WARN\",\"reason\":\"recipient first seen 2 minutes ago\"},\"engine\":{\"id\":\"fixture-engine\",\"keyId\":\"engine-key-1\",\"policyId\":\"fixture-policy\",\"policyVersion\":\"fixture-policy-1\"},\"intent\":{\"amount\":\"10000\",\"asset\":\"0x5425890298aed601595a70AB815c96711a31Bc65\",\"contextHash\":\"c7bb954c771ff07d3dbf51ebd917866b2604fd3bb0e373f5beb72fb2faa3bfc3\",\"decimals\":6,\"from\":\"0x18d02b7F05C163c3d8adF00FA7ff94960B1F7FA2\",\"method\":\"GET\",\"network\":\"eip155:43113\",\"nonce\":\"0x1200695387c7f913b404e87f4d2613903fd5fc16dcb64df3b22ed1bc2ea1992c\",\"payloadHash\":\"0x08756c05e1d85bd1ee0778a110de0b382183728c1acfdc1ae712a22013b2772a\",\"resource\":\"https://api.example.test/paid\",\"to\":\"0xC0F7ddf85Be2322318a70987Da3Ef5B82C6fbc8C\"},\"labels\":[\"fixture\"],\"purpose\":{\"ref\":\"fixture-V6\"},\"validity\":{\"notAfter\":\"2026-12-01T10:10:00Z\",\"notBefore\":\"2026-12-01T09:59:00Z\"},\"version\":\"nirium-decision-v2\"},\"version\":\"nirium-decision-v2\"}",
+      "sha256": "5003deba935643356238e1dc687b6ff83d53fbfe1f30242919d38927ff50879d"
+    },
+    "continuation.record": {
+      "canonical": "{\"decidedAt\":\"2026-12-01T10:03:00Z\",\"network\":\"eip155:43114\",\"nonce\":\"0x1200695387c7f913b404e87f4d2613903fd5fc16dcb64df3b22ed1bc2ea1992c\",\"note\":\"fixture continuation\",\"payer\":\"0x18d02b7F05C163c3d8adF00FA7ff94960B1F7FA2\",\"payloadHash\":\"0x08756c05e1d85bd1ee0778a110de0b382183728c1acfdc1ae712a22013b2772a\",\"version\":\"nirium-warn-continuation-v1\",\"warnReceipt\":\"3001aaf164a27723d0d25f845071f1ab836dfaed7ab8f2f563f127fd0cd01a89\"}",
+      "sha256": "0b2a153eb818b847181d41fc643135b13f0ef9c109b892029fc21b3109ef5878"
+    },
+    "continuation.document": {
+      "canonical": "{\"agent\":{\"alg\":\"eip191-secp256k1\",\"key\":\"0x18d02b7F05C163c3d8adF00FA7ff94960B1F7FA2\",\"signature\":\"0xb818f19dc3bff4c7627f0702d842c64060cc595d3e99cf4b3799355f970fb1a34d6f98f89edec581a5cb806eb491ebd2c2ca3994ac1cd240c5e8e33f68effd1b1b\",\"statement\":\"nirium-warn-continuation-v1:payer:0b2a153eb818b847181d41fc643135b13f0ef9c109b892029fc21b3109ef5878\"},\"content_sha256\":\"0b2a153eb818b847181d41fc643135b13f0ef9c109b892029fc21b3109ef5878\",\"network\":\"eip155:43114\",\"record\":{\"decidedAt\":\"2026-12-01T10:03:00Z\",\"network\":\"eip155:43114\",\"nonce\":\"0x1200695387c7f913b404e87f4d2613903fd5fc16dcb64df3b22ed1bc2ea1992c\",\"note\":\"fixture continuation\",\"payer\":\"0x18d02b7F05C163c3d8adF00FA7ff94960B1F7FA2\",\"payloadHash\":\"0x08756c05e1d85bd1ee0778a110de0b382183728c1acfdc1ae712a22013b2772a\",\"version\":\"nirium-warn-continuation-v1\",\"warnReceipt\":\"3001aaf164a27723d0d25f845071f1ab836dfaed7ab8f2f563f127fd0cd01a89\"},\"version\":\"nirium-warn-continuation-v1\"}",
+      "sha256": "17e011aeccfd084f369d7489b38eb9fa8ce75bfe6479fcb332d5318112b5a005"
+    },
+    "trustSnapshot": {
+      "canonical": "{\"engines\":[{\"alg\":\"eip191-secp256k1\",\"id\":\"fixture-engine\",\"key\":\"0xbDf1b11D7Cf12a1B804d28c362E3cfF22411C6D5\",\"keyId\":\"engine-key-1\",\"policies\":[\"fixture-policy\"],\"thumbprint\":\"HGEzj58tP5LGa8dRJC2I5iy8bZ8ZgWJwKgeLR4dh8Ko\",\"validFrom\":\"2026-11-01T00:00:00Z\"}],\"version\":\"nirium-engine-trust-v1\"}",
+      "sha256": "3d07ea90083ab6845e274a20839a65ded0ad86e08d6a7c2e1d82b15b1f912069"
+    }
+  }
+}

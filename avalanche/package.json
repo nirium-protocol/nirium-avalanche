@@ -54,7 +54,8 @@
     "test:verify": "node --test test/*.test.mjs",
     "test:policy": "node --test policy/test/*.test.mjs",
     "test:sdk": "node --test sdk/test/*.test.mjs",
-    "test:live": "bash run-tests.sh"
+    "test:live": "bash run-tests.sh",
+    "test:decision-v2": "node check-decision-v2-fixtures.mjs"
   },
   "engines": {
     "node": ">=20"
