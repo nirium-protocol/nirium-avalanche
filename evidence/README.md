@@ -200,3 +200,10 @@ cd avalanche && npm ci
 node verify-evm-receipt.mjs ../evidence/2026-12-16/payment-binding.json --decision ../evidence/2026-12-16/allowed-decision.json
 node verify-evm-receipt.mjs ../evidence/2026-12-16/denied-decision.json --seal 0x9f008f5f335064de6f7a7ea87db34760eb0199f8ca8d7957f697c96478e53f2a
 ```
+
+## Post-quantum signature in Ava Labs' proposed precompile
+
+On 2026-12-15 the `pq` signature of `2026-12-05/cchain-mainnet-pq-binding.json` was accepted by
+the ML-DSA precompile Ava Labs has proposed (draft, work branch, not live on any network); altered
+copies were rejected. Our own local test, with the script and output in
+[`2026-12-15/`](2026-12-15/README.md).
