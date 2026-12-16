@@ -33,7 +33,7 @@ app. Settlement is done by PayAI, an independent x402 facilitator.
 
 | Import | What it is |
 |---|---|
-| `nirium-avalanche` | `x402Serve`, `createX402Fetch`, `settlementOf`, `bindReceipt`, `verifyReceipt`, `createRulesPolicy` |
+| `nirium-avalanche` | Everything below, from one import: `x402Serve`, `createX402Fetch`, `settlementOf`, `sellerReceiptOf`, `bindReceipt`, `verifyReceipt`, `bindDecision`, `verifyDecision`, `collectDecisions`, `createRulesPolicy`, `sealReceipt`, `verifySeal`, `compareReceipts`, `checkPayToProof`, `DECISION_CODES`, `attemptOf`, the post-quantum functions and the network constants |
 | `nirium-avalanche/policy` | The pre-sign policy gate (decodes what is about to be signed, asks your policy, signs only on a bound ALLOW) |
 | `nirium-avalanche/policy/rules` | A small reference policy engine: max amount, approval line, allowlists, a refusal code on every DENY/WAIT, and an optional payout-proof check (`payToProof`) |
 | `nirium-avalanche/policy/payto-proof` | `checkPayToProof`: is this payTo one the seller publishes (draft x402 Payout Proofs, DNS and well-known file)? |
@@ -60,6 +60,47 @@ npx -p nirium-avalanche nirium-verify-evm refusal.json --seal 0x...
 ```
 
 Exit code 0 means valid, 1 means a check failed, 2 means bad input.
+
+## What a receipt can carry
+
+Optional fields, the same on every chain Nirium runs on ([receipt extensions v1](https://github.com/nirium-protocol/nirium-avalanche/blob/main/docs/receipt-extensions-v1.md)):
+
+```js
+import { createX402Fetch, settlementOf, sellerReceiptOf, bindReceipt, bindDecision, collectDecisions, createRulesPolicy } from "nirium-avalanche";
+
+const seen = collectDecisions();
+const policy = createRulesPolicy({ maxAmount: "10000", approvalAbove: "5000", payToProof: true, onDecision: seen.onDecision });
+const pay = createX402Fetch({ signer: account, network: "eip155:43113", maxAmountPerPayment: "10000", policy });
+
+const url = "https://seller.example/data";
+const res = await pay(url);                       // throws X402PolicyError when the policy refuses
+const body = new Uint8Array(await res.arrayBuffer());
+
+// The payment, with the seller's own receipt and what you received (only their digests go in).
+const receipt = await bindReceipt({ tx: settlementOf(res).transaction, network: "eip155:43113", ref: "order-42", resource: url,
+  signer: account, sellerReceipt: sellerReceiptOf(res), responseBody: body });
+
+// Every decision the policy took, refusals included. A refusal never reaches the chain: this is its only record.
+for (const r of seen.records) {
+  if (["SIGNED", "DENY", "WAIT"].includes(r.outcome)) { const { doc } = await bindDecision(r, { signer: account, ref: "order-42" }); }
+}
+```
+
+- **Attempt id.** With `resource`, the payment receipt gets `payment.attempt`, the same id its decision receipt carries, so "the policy allowed this" and "this transfer paid it" can be joined, and a refused attempt can be shown to have never settled.
+- **Refusal codes.** `createRulesPolicy` puts one on every DENY and WAIT, and the decision receipt keeps it (`DECISION_CODES`):
+
+| Code | Outcome | Meaning |
+|---|---|---|
+| `AMOUNT_OVER_LIMIT` | DENY | above `maxAmount` |
+| `NEEDS_APPROVAL` | WAIT | above `approvalAbove`: a person has to approve it |
+| `ASSET_NOT_ALLOWED` | DENY | the token is not in `allowAssets` |
+| `PAYTO_NOT_ALLOWED` | DENY | the destination is not in `allowPayTo` |
+| `PAYTO_MISMATCH` | DENY | the seller publishes payout proofs and this payTo is not in them |
+| `FEE_PAYER_NOT_ALLOWED` | DENY | the fee payer is not an allowed facilitator |
+| `OTHER` | DENY or WAIT | anything else; see `reason` |
+
+- **The seller's receipt and the response.** `sellerReceiptOf(res)` takes the seller's signed receipt (x402 Offer and Receipt extension) when it sends one, and returns `undefined` when it does not. The receipt holds only digests: keep the seller's receipt and the body, and `verifyReceipt(receipt, { sellerReceipt, responseBody, sellerSigner: "payTo" })` or the command line above compares them. With `sellerSigner: "payTo"` (EIP-712 receipts only) the seller's receipt must also be signed by the address that was paid.
+- **Payout proofs (draft).** With `payToProof: true` the policy reads the seller's published payout addresses (draft [x402 Payout Proofs](https://github.com/x402-foundation/x402/issues/4320): DNS TXT at `_x402-payto.<host>` or `https://<host>/.well-known/x402-payto.json`) before signing. Only a mismatch refuses (`PAYTO_MISMATCH`, with where and when it was read); a seller who publishes nothing is never blocked. `checkPayToProof` runs the same check on its own.
 
 ## A date for a refusal, and a dispute
 
