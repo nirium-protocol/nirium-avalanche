@@ -36,6 +36,8 @@ They are labeled `selftest` and are not usage. Nothing here has had an external 
 |---|---|
 | [`docs/payment-binding-v1.md`](docs/payment-binding-v1.md) | The receipt format and what a verifier checks |
 | [`docs/decision-receipt-v1.md`](docs/decision-receipt-v1.md) | Decision receipts: a payer-signed record of what the pre-sign policy decided, including payments it refused (DENY, WAIT), which leave nothing on-chain |
+| [`docs/receipt-extensions-v1.md`](docs/receipt-extensions-v1.md) | Optional fields both receipts can carry: an attempt id that joins a decision with its payment, refusal codes, the seller's own receipt, a hash of what was received, and payout proofs checked before signing |
+| [`vectors/`](vectors/README.md) | Conformance vectors: RFC 8785 canonical form and receipts with the verdict each must get |
 | [`avalanche/verify-evm-core.mjs`](avalanche/verify-evm-core.mjs) | Checks a receipt against a USDC `Transfer` log (tx hash + block logIndex), the EIP-3009 `AuthorizationUsed` nonce and the payer's signature. The one verifier: the CLI, `verifyReceipt` and the browser run this file |
 | [`avalanche/verify-evm-receipt.mjs`](avalanche/verify-evm-receipt.mjs) | The command line for it (`npx -p nirium-avalanche nirium-verify-evm receipt.json`) |
 | [`avalanche/sdk/`](avalanche/sdk/README.md) | The library: `x402Serve` to charge, `createX402Fetch` to pay (with an optional policy), `bindReceipt` and `verifyReceipt` |

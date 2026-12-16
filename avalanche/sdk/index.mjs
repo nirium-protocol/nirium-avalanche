@@ -4,9 +4,13 @@
 //   prove:   bindReceipt, verifyReceipt           (payer-signed receipt bound to the transfer)
 //   decide:  bindDecision, verifyDecision         (payer-signed receipt of a policy decision, incl. DENY/WAIT)
 //   pq:      pqKeygen, registerPqKey, attestPq    (optional post-quantum ML-DSA-65 signature on receipts)
-export { createX402Fetch, settlementOf } from "./pay.mjs";
+//   extend:  attempt ids, refusal codes, the seller's receipt, the response hash, payout proofs
+//            (docs/receipt-extensions-v1.md)
+export { createX402Fetch, settlementOf, sellerReceiptOf } from "./pay.mjs";
 export { x402Serve } from "./serve.mjs";
-export { bindReceipt, verifyReceipt } from "./receipt.mjs";
+export { bindReceipt, verifyReceipt, verifyReceiptDocument } from "./receipt.mjs";
+export { attemptOf, paymentAttemptOf, DECISION_CODES, sellerReceiptPayload, canonicalize } from "../verify-evm-core.mjs";
+export { checkPayToProof, evaluatePayToProofs, PAYTO_OUTCOMES } from "../policy/payto-proof.mjs";
 export { pqKeygen, attestPq, registerPqKey, pqKeyId, verifyPqSignature, readPqRegistration, checkPqRegistration, PQ_ALG, PQ_REGISTRY } from "./pq.mjs";
 export { bindDecision, verifyDecision, decisionRecord, collectDecisions, DECISION_VERSION, DECISION_OUTCOMES } from "./decision.mjs";
 export { NETWORKS, USDC_EXTRA, PAYAI_FACILITATOR, getNetwork, dollarsToAtomic } from "./networks.mjs";

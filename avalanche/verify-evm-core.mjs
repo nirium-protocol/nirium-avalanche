@@ -24,8 +24,9 @@
 //   "network": "eip155:43113"
 // }
 //
-// canonical() = keys sorted recursively, no whitespace, values as JSON.stringify
-// writes them; applied ONLY to `record`.
+// canonical() = RFC 8785 (JCS), applied ONLY to `record`; values JCS cannot represent are refused.
+// Optional fields inside `record` (payment.attempt, seller, response) are checked when present:
+// docs/receipt-extensions-v1.md.
 // --no-sig skips the `agent` block entirely (used for third-party txs we did
 // not sign); the record hash and every on-chain check still run.
 //
@@ -58,17 +59,47 @@ const ABI = parseAbi([
   "event AuthorizationUsed(address indexed authorizer, bytes32 indexed nonce)",
 ]);
 
+// RFC 8785 (JCS) for the values a receipt holds: keys sorted by UTF-16 code units, no whitespace,
+// numbers and strings as ECMAScript JSON.stringify writes them. Anything JCS cannot represent is
+// refused instead of guessed (docs/receipt-extensions-v1.md, section 1): a non-finite number, a
+// lone surrogate, undefined inside an array (or an array hole), a function, a symbol, a bigint,
+// an object that is not a plain object. An object property whose value is undefined is left out,
+// as JSON.stringify does.
+const LONE_SURROGATE = /\p{Cs}/u;
+const refuseCanonical = (why) => { throw new TypeError(`canonical: ${why}`); };
 export function canonicalize(v) {
-  if (v === null || typeof v !== "object") return JSON.stringify(v);
-  if (Array.isArray(v)) return "[" + v.map(canonicalize).join(",") + "]";
+  if (v === null) return "null";
+  switch (typeof v) {
+    case "boolean": return v ? "true" : "false";
+    case "number": return Number.isFinite(v) ? JSON.stringify(v) : refuseCanonical(`${v} is not a finite number`);
+    case "string": return LONE_SURROGATE.test(v) ? refuseCanonical("string has a lone surrogate") : JSON.stringify(v);
+    case "object": break;
+    default: return refuseCanonical(`a ${typeof v} cannot be in JSON`);
+  }
+  if (Array.isArray(v)) {
+    const out = [];
+    for (let i = 0; i < v.length; i++) {
+      if (v[i] === undefined) refuseCanonical(`array item ${i} is undefined`);
+      out.push(canonicalize(v[i]));
+    }
+    return "[" + out.join(",") + "]";
+  }
+  const proto = Object.getPrototypeOf(v);
+  if (proto !== Object.prototype && proto !== null) refuseCanonical("only plain objects and arrays");
   return "{" + Object.keys(v).sort()
     .filter((k) => v[k] !== undefined)
-    .map((k) => JSON.stringify(k) + ":" + canonicalize(v[k])).join(",") + "}";
+    .map((k) => (LONE_SURROGATE.test(k) ? refuseCanonical("key has a lone surrogate") : JSON.stringify(k) + ":" + canonicalize(v[k])))
+    .join(",") + "}";
 }
 
 /** sha256 of the UTF-8 bytes of a string, as lowercase hex without 0x. */
 export function sha256Hex(s) {
   return sha256(stringToBytes(s)).slice(2);
+}
+
+/** sha256 of raw bytes, as lowercase hex without 0x. */
+export function sha256BytesHex(bytes) {
+  return sha256(bytes).slice(2);
 }
 
 export function contentSha256(record) {
@@ -77,10 +108,175 @@ export function contentSha256(record) {
 
 const eqAddr = (a, b) => { try { return isAddressEqual(a, b); } catch { return false; } };
 
-export async function verifyBinding(doc, { requireSig = true, requirePq = false, rpc } = {}) {
+// ---- Receipt extensions (docs/receipt-extensions-v1.md) ----------------------------------------
+// Optional fields inside `record`, the same on every chain. Each one present is checked; a
+// malformed one makes the receipt INVALID. None changes the version string.
+
+const HEX64_RE = /^[0-9a-f]{64}$/;
+const isStr = (v) => typeof v === "string" && v.length > 0;
+
+// §2. One id for one payment attempt, shared by the decision receipt and the payment receipt.
+// EVM values as both receipts write them: checksummed addresses, the EIP-3009 nonce in lowercase hex.
+export const ATTEMPT_FIELDS = Object.freeze(["amount", "asset", "from", "network", "nonce", "resource", "to"]);
+export function attemptOf(fields) {
+  const picked = {};
+  for (const k of ATTEMPT_FIELDS) {
+    if (!isStr(fields?.[k])) throw new TypeError(`attempt: ${k} must be a non-empty string`);
+    picked[k] = fields[k];
+  }
+  return contentSha256(picked);
+}
+/** attempt of a payment receipt's record.payment, or undefined when it names no paid URL ("unknown"). */
+export function paymentAttemptOf(p) {
+  if (!p?.x402 || !isStr(p.x402.resource) || p.x402.resource === "unknown") return undefined;
+  return attemptOf({ amount: p.amount, asset: p.asset, from: p.from, network: p.network, nonce: p.x402.nonce, resource: p.x402.resource, to: p.to });
+}
+
+// §3. Refusal codes for a decision receipt: closed list, each with its outcome and evidence class.
+export const DECISION_CODES = Object.freeze({
+  ASSET_NOT_ALLOWED: Object.freeze({ outcomes: ["DENY"], evidence: "policy" }),
+  PAYTO_NOT_ALLOWED: Object.freeze({ outcomes: ["DENY"], evidence: "policy" }),
+  PAYTO_MISMATCH: Object.freeze({ outcomes: ["DENY"], evidence: "external" }),
+  FEE_PAYER_NOT_ALLOWED: Object.freeze({ outcomes: ["DENY"], evidence: "policy" }),
+  AMOUNT_OVER_LIMIT: Object.freeze({ outcomes: ["DENY"], evidence: "intent" }),
+  NEEDS_APPROVAL: Object.freeze({ outcomes: ["WAIT"], evidence: "intent" }),
+  OTHER: Object.freeze({ outcomes: ["DENY", "WAIT"], evidence: "policy" }),
+});
+const ISO_UTC_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
+const HOST_RE = /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*$/;
+const onlyKeys = (o, allowed) => Object.keys(o).every((k) => allowed.includes(k));
+const isPlain = (o) => o !== null && typeof o === "object" && !Array.isArray(o);
+
+/** Why a decision's code/evidence pair is malformed, or null when it is fine. Used by producer and verifier. */
+export function decisionCodeProblem(outcome, code, evidence) {
+  if (code === undefined) return evidence === undefined ? null : "decision.evidence without decision.code";
+  const spec = DECISION_CODES[code];
+  if (!spec) return `unknown decision.code ${JSON.stringify(code)}`;
+  if (!spec.outcomes.includes(outcome)) return `decision.code ${code} does not go with outcome ${outcome}`;
+  if (code !== "PAYTO_MISMATCH") return evidence === undefined ? null : `decision.evidence only goes with PAYTO_MISMATCH, not ${code}`;
+  if (!isPlain(evidence)) return "PAYTO_MISMATCH needs decision.evidence";
+  if (!onlyKeys(evidence, ["check", "fetchedAt", "host", "source"])) return "decision.evidence has unknown fields";
+  if (evidence.check !== "x402payto1") return `decision.evidence.check must be x402payto1, got ${JSON.stringify(evidence.check)}`;
+  if (!ISO_UTC_RE.test(String(evidence.fetchedAt)) || Number.isNaN(Date.parse(evidence.fetchedAt))) return "decision.evidence.fetchedAt must be an ISO-8601 UTC time";
+  if (!HOST_RE.test(String(evidence.host))) return "decision.evidence.host must be a lowercase host name";
+  if (evidence.source !== "dns" && evidence.source !== "site") return "decision.evidence.source must be dns or site";
+  return null;
+}
+
+/** Checks of the extensions a decision record may carry (§2, §3). */
+export function decisionExtensionChecks(record) {
   const checks = [];
   const add = (name, ok, detail = "") => checks.push({ name, ok: !!ok, detail });
+  const i = record?.intent ?? {};
+  if (i.attempt !== undefined) {
+    let want = null;
+    try { want = attemptOf(i); } catch (e) { add("intent.attempt == attempt(intent)", false, e.message); }
+    if (want !== null) add("intent.attempt == attempt(intent)", i.attempt === want, `record=${i.attempt} computed=${want}`);
+  }
+  const d = record?.decision ?? {};
+  if (d.code !== undefined || d.evidence !== undefined) {
+    const problem = decisionCodeProblem(d.outcome, d.code, d.evidence);
+    add(`decision.code ${d.code ?? "(none)"} is known and matches outcome ${d.outcome}`, problem === null, problem ?? "");
+  }
+  return checks;
+}
 
+function base64UrlToText(s) {
+  if (typeof s !== "string" || !/^[A-Za-z0-9_-]*$/.test(s)) throw new Error("not base64url");
+  const b64 = s.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((s.length + 3) % 4);
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let k = 0; k < bin.length; k++) bytes[k] = bin.charCodeAt(k);
+  return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+}
+
+/**
+ * The signed payload of an x402 Offer and Receipt receipt ({ format, payload?, signature }), or an
+ * Error. Only reads it: the seller's signature and key are NOT checked here (that is @x402/extensions).
+ */
+export function sellerReceiptPayload(receipt) {
+  if (!isPlain(receipt)) return new Error("seller receipt is not an object");
+  if (receipt.format === "eip712") return isPlain(receipt.payload) ? receipt.payload : new Error("eip712 receipt has no payload object");
+  if (receipt.format === "jws") {
+    const parts = typeof receipt.signature === "string" ? receipt.signature.split(".") : [];
+    if (parts.length !== 3) return new Error("jws receipt signature is not a compact JWS");
+    if (receipt.payload !== undefined) return new Error("jws receipt must not carry a separate payload");
+    try {
+      const payload = JSON.parse(base64UrlToText(parts[1]));
+      return isPlain(payload) ? payload : new Error("jws payload is not an object");
+    } catch (e) { return new Error(`jws payload unreadable (${e.message})`); }
+  }
+  return new Error(`seller receipt format must be jws or eip712, got ${JSON.stringify(receipt.format)}`);
+}
+
+/** What a seller's receipt says that contradicts this payment, as a list of strings (empty = consistent). */
+export function sellerReceiptConflicts(payload, p) {
+  const out = [];
+  const resource = p.x402?.resource;
+  if (payload.version !== 1) out.push(`payload.version ${JSON.stringify(payload.version)} is not 1`);
+  if (payload.network !== p.network) out.push(`payload.network ${payload.network} != payment.network ${p.network}`);
+  if (!eqAddr(payload.payer, p.from)) out.push(`payload.payer ${payload.payer} != payment.from ${p.from}`);
+  if (isStr(resource) && resource !== "unknown" && payload.resourceUrl !== resource) out.push(`payload.resourceUrl ${payload.resourceUrl} != x402.resource ${resource}`);
+  if (isStr(payload.transaction) && payload.transaction.toLowerCase() !== String(p.tx).toLowerCase()) out.push(`payload.transaction ${payload.transaction} != payment.tx ${p.tx}`);
+  return out;
+}
+
+const bodyBytes = (b) => (typeof b === "string" ? stringToBytes(b) : b instanceof ArrayBuffer ? new Uint8Array(b) : b);
+
+/**
+ * Checks of the extensions a payment record may carry (§2, §4, §6).
+ * @param {object} record
+ * @param {object} [o] { sellerReceipt: the seller's receipt object, responseBody: bytes or string }
+ */
+export function paymentExtensionChecks(record, { sellerReceipt, responseBody } = {}) {
+  const checks = [];
+  const add = (name, ok, detail = "") => checks.push({ name, ok: !!ok, detail });
+  const p = record?.payment ?? {};
+  if (p.attempt !== undefined) {
+    let want;
+    try { want = paymentAttemptOf(p); } catch (e) { want = e; }
+    if (want === undefined) add("payment.attempt == attempt(payment)", false, "attempt needs an x402 receipt that names its x402.resource");
+    else if (want instanceof Error) add("payment.attempt == attempt(payment)", false, want.message);
+    else add("payment.attempt == attempt(payment)", p.attempt === want, `record=${p.attempt} computed=${want}`);
+  }
+
+  const s = record?.seller;
+  if (s !== undefined) {
+    const shapeOk = isPlain(s) && onlyKeys(s, ["format", "sha256"]) && (s.format === "jws" || s.format === "eip712") && HEX64_RE.test(String(s.sha256));
+    add("seller is { format: jws|eip712, sha256: 64 hex }", shapeOk, JSON.stringify(s));
+    add("seller goes with an x402 payment", p.x402 !== undefined);
+    if (shapeOk && sellerReceipt === undefined) {
+      add("seller receipt digest (NOT checked: the seller's receipt was not provided)", true, "present, not checked");
+    } else if (shapeOk) {
+      let digest = null;
+      try { digest = contentSha256(sellerReceipt); } catch (e) { add("sha256(canonical(seller receipt)) == seller.sha256", false, e.message); }
+      if (digest !== null) add("sha256(canonical(seller receipt)) == seller.sha256", digest === s.sha256, `computed=${digest}`);
+      add("seller receipt format == seller.format", sellerReceipt?.format === s.format, `receipt=${sellerReceipt?.format}`);
+      const payload = sellerReceiptPayload(sellerReceipt);
+      if (payload instanceof Error) add("seller receipt payload readable", false, payload.message);
+      else {
+        const conflicts = sellerReceiptConflicts(payload, p);
+        add("seller receipt payload matches this payment (seller signature NOT checked)", conflicts.length === 0, conflicts.join("; "));
+      }
+    }
+  }
+
+  const r = record?.response;
+  if (r !== undefined) {
+    const shapeOk = isPlain(r) && onlyKeys(r, ["sha256"]) && HEX64_RE.test(String(r.sha256));
+    add("response is { sha256: 64 hex }", shapeOk, JSON.stringify(r));
+    if (shapeOk && responseBody === undefined) add("response body hash (NOT checked: the body was not provided)", true, "present, not checked");
+    else if (shapeOk) {
+      const b = bodyBytes(responseBody);
+      const ok = b instanceof Uint8Array;
+      add("sha256(response body) == response.sha256", ok && sha256BytesHex(b) === r.sha256, ok ? `computed=${sha256BytesHex(b)}` : "body must be bytes or a string");
+    }
+  }
+  return checks;
+}
+
+// Throws when the document lacks what any check needs; returns the parts the checks use.
+function parseBinding(doc) {
   const p = doc?.record?.payment;
   if (!p) throw new Error("missing record.payment");
   for (const k of ["amount", "asset", "from", "to", "tx", "network"]) {
@@ -90,16 +286,77 @@ export async function verifyBinding(doc, { requireSig = true, requirePq = false,
   if (!p.x402?.nonce) throw new Error("missing record.payment.x402.nonce");
   const net = CHAINS[p.network];
   if (!net) throw new Error(`unsupported network ${p.network}`);
+  return { p, net };
+}
 
-  // Document-level consistency.
+// Document-level consistency (no chain).
+function documentChecks(doc, { p, net }, add) {
   add("version == nirium-payment-binding-v1", doc.version === VERSION, `version=${doc.version}`);
   add("network == record.payment.network", doc.network === p.network, `doc=${doc.network} payment=${p.network}`);
   add("locator.kind == evm-log", p.locator.kind === "evm-log", `kind=${p.locator.kind}`);
-  const computed = contentSha256(doc.record);
+  let computed;
+  try { computed = contentSha256(doc.record); } catch (e) { computed = `(${e.message})`; }
   add("content_sha256 == sha256(canonical(record))", doc.content_sha256 === computed,
     `doc=${doc.content_sha256} computed=${computed}`);
   add("asset is Circle USDC for this network", eqAddr(p.asset, net.usdc), `asset=${p.asset} expected=${net.usdc}`);
   add("decimals == 6", p.decimals === 6, `decimals=${p.decimals}`);
+}
+
+// Payer's signature (EIP-191 by an externally owned account).
+async function agentChecks(doc, p, requireSig, add) {
+  if (!requireSig) {
+    add("agent signature (skipped: --no-sig)", true, "NOT checked");
+  } else if (!doc.agent?.signature || !doc.agent?.key || !doc.agent?.statement) {
+    add("agent block present", false, "agent.key, agent.statement and agent.signature are required");
+  } else {
+    const a = doc.agent;
+    add("agent.alg == eip191-secp256k1", a.alg === "eip191-secp256k1", `alg=${a.alg}`);
+    add("agent.statement == nirium-audit-v1:<content_sha256>", a.statement === STATEMENT_PREFIX + doc.content_sha256,
+      `statement=${a.statement}`);
+    add("agent.key == payment.from (payer signs)", eqAddr(a.key, p.from), `key=${a.key}`);
+    let valid = false;
+    try { valid = await verifyMessage({ address: a.key, message: a.statement, signature: a.signature }); } catch {}
+    add("EIP-191 signature by agent.key over agent.statement", valid);
+  }
+}
+
+/**
+ * The offline part of verifyBinding: format, canonical form, hash, payer signature, the `pq`
+ * signature itself and the receipt extensions. Nothing on-chain is read, so the result says only
+ * that the document is well-formed and signed; `scope: "document"` says so. The conformance
+ * vectors (vectors/) run this.
+ * @param {object} doc
+ * @param {object} [o] { requireSig = true, sellerReceipt, responseBody }
+ */
+export async function verifyBindingDocument(doc, { requireSig = true, sellerReceipt, responseBody } = {}) {
+  const checks = [];
+  const add = (name, ok, detail = "") => checks.push({ name, ok: !!ok, detail });
+  let parsed;
+  try { parsed = parseBinding(doc); } catch (e) {
+    add("document is well-formed", false, e.message);
+    return { ok: false, scope: "document", checks };
+  }
+  documentChecks(doc, parsed, add);
+  await agentChecks(doc, parsed.p, requireSig, add);
+  if (Object.prototype.hasOwnProperty.call(doc, "pq")) {
+    const sig = verifyPqSignature(doc.pq, doc.content_sha256);
+    add("pq: ML-DSA-65 signature over nirium-audit-v1:<content_sha256>", sig.ok, sig.error ?? "NIST FIPS 204");
+  }
+  for (const c of paymentExtensionChecks(doc.record, { sellerReceipt, responseBody })) checks.push(c);
+  return { ok: checks.every((c) => c.ok), scope: "document", checks };
+}
+
+/**
+ * Full check of a payment receipt: the document (verifyBindingDocument) and the transfer on chain.
+ * @param {object} [o] { requireSig = true, requirePq = false, rpc, sellerReceipt, responseBody }
+ */
+export async function verifyBinding(doc, { requireSig = true, requirePq = false, rpc, sellerReceipt, responseBody } = {}) {
+  const checks = [];
+  const add = (name, ok, detail = "") => checks.push({ name, ok: !!ok, detail });
+
+  const parsed = parseBinding(doc);
+  const { p, net } = parsed;
+  documentChecks(doc, parsed, add);
 
   // Chain.
   const client = createPublicClient({ chain: net.chain, transport: http(rpc) });
@@ -143,21 +400,7 @@ export async function verifyBinding(doc, { requireSig = true, requirePq = false,
       `found ${auths.length}: ${auths.map((e) => `${e.args.authorizer}/${e.args.nonce}`).join(" ; ") || "none"}`);
   }
 
-  // Agent signature (payer).
-  if (!requireSig) {
-    add("agent signature (skipped: --no-sig)", true, "NOT checked");
-  } else if (!doc.agent?.signature || !doc.agent?.key || !doc.agent?.statement) {
-    add("agent block present", false, "agent.key, agent.statement and agent.signature are required");
-  } else {
-    const a = doc.agent;
-    add("agent.alg == eip191-secp256k1", a.alg === "eip191-secp256k1", `alg=${a.alg}`);
-    add("agent.statement == nirium-audit-v1:<content_sha256>", a.statement === STATEMENT_PREFIX + doc.content_sha256,
-      `statement=${a.statement}`);
-    add("agent.key == payment.from (payer signs)", eqAddr(a.key, p.from), `key=${a.key}`);
-    let valid = false;
-    try { valid = await verifyMessage({ address: a.key, message: a.statement, signature: a.signature }); } catch {}
-    add("EIP-191 signature by agent.key over agent.statement", valid);
-  }
+  await agentChecks(doc, p, requireSig, add);
 
   // Post-quantum signature (optional unless requirePq): same statement as `agent`, key registered
   // by the payer in NiriumPqKeyRegistry in a block before the payment.
@@ -188,5 +431,6 @@ export async function verifyBinding(doc, { requireSig = true, requirePq = false,
     }
   }
 
+  for (const c of paymentExtensionChecks(doc.record, { sellerReceipt, responseBody })) checks.push(c);
   return { ok: checks.every((c) => c.ok), checks };
 }

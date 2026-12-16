@@ -91,6 +91,17 @@ There is nothing to check on-chain: the point of a refusal is that nothing reach
 an `ALLOWED`/`SIGNED` decision, the payment receipt of the transfer that followed is the on-chain
 proof.
 
+## Optional fields (receipt extensions)
+
+Inside `record`, covered by `content_sha256`, checked when present
+([receipt-extensions-v1.md](receipt-extensions-v1.md)); the version string does not change:
+
+- `intent.attempt`: the id of this payment attempt, the same `payment.attempt` the payment receipt
+  carries if the attempt settles. `decisionRecord` always adds it.
+- `decision.code`: for a DENY or WAIT, one code from a closed list (`AMOUNT_OVER_LIMIT`,
+  `NEEDS_APPROVAL`, `PAYTO_MISMATCH`...). The reference policy sets it on every refusal.
+- `decision.evidence`: with `PAYTO_MISMATCH` only: which payout proofs were read, from where and when.
+
 ## What it does not prove
 
 That the policy was configured sensibly, that the payer's software really ran it, or that nothing

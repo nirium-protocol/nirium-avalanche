@@ -44,3 +44,12 @@ export function settlementOf(response) {
   const s = decodePaymentResponseHeader(h);
   return s?.success ? s : undefined;
 }
+
+/**
+ * The seller's signed receipt (x402 Offer and Receipt extension) from a paid response, or undefined
+ * when the seller sent none. Pass it to bindReceipt({ sellerReceipt }) to bind it into yours.
+ */
+export function sellerReceiptOf(response) {
+  const r = settlementOf(response)?.extensions?.["offer-receipt"]?.info?.receipt;
+  return r && typeof r === "object" ? r : undefined;
+}
