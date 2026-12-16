@@ -1,0 +1,39 @@
+{
+  "version": "nirium-payment-binding-v1",
+  "content_sha256": "3809f15e11f2d6b63f948eaa592d197365e82563d3275a6786fd69c5ef541973",
+  "record": {
+    "labels": [
+      "selftest"
+    ],
+    "payment": {
+      "amount": "10000",
+      "asset": "0x5425890298aed601595a70AB815c96711a31Bc65",
+      "attempt": "de9341a329e137e87a17dcb17cafce487a8531f6259c87f6894d545e88b7414c",
+      "decimals": 6,
+      "from": "0x9deC1D6AD171bEb9b0cFd5AfC27895346f49637D",
+      "locator": {
+        "index": 1,
+        "kind": "evm-log"
+      },
+      "network": "eip155:43113",
+      "to": "0x241d8C05f2a33F8701B933B704d329CC88367007",
+      "tx": "0xca6829263fbea6138f6b3efa39b618504098740fc36dae1681dedabb76475ef2",
+      "x402": {
+        "nonce": "0x021462c4916d8644772468ecca0ed554d9f0528946b7a0b348d0025eb926980a",
+        "resource": "http://127.0.0.1:43315/data",
+        "scheme": "exact"
+      }
+    },
+    "purpose": {
+      "note": "Team self-test: seal and compare",
+      "ref": "selftest-2026-12-16-fuji-seal"
+    }
+  },
+  "agent": {
+    "alg": "eip191-secp256k1",
+    "key": "0x9deC1D6AD171bEb9b0cFd5AfC27895346f49637D",
+    "signature": "0x55a72cd6a6742471b9990d6b89b4307f49d7afd76c47ac9ea946615e64eb375a1bbb65bf386874844fcfb559da13a494c21d32f7dfaca6dab785c1a298f5d3cc1c",
+    "statement": "nirium-audit-v1:3809f15e11f2d6b63f948eaa592d197365e82563d3275a6786fd69c5ef541973"
+  },
+  "network": "eip155:43113"
+}

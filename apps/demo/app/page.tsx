@@ -2,13 +2,15 @@
 import Link from "next/link";
 import pkg from "nirium-avalanche/package.json";
 import { usePrefs } from "./Prefs";
+import { COMPARE_TEXT } from "@/lib/compare-text.ts";
 
 const REPO = "https://github.com/nirium-protocol/nirium-avalanche";
 const MARKET = "https://nirium-market-avalanche.fly.dev/v1/market/info";
 
 // The entry page: what Nirium on Avalanche is, and what already exists, each with an honest state.
 export default function Home() {
-  const { t } = usePrefs();
+  const { lang, t } = usePrefs();
+  const cmp = COMPARE_TEXT[lang];
   const h = t.homePage;
   return (
     <main className="wrap wide">
@@ -33,6 +35,12 @@ export default function Home() {
           <h3 className="tile-title">{h.verifyTitle}</h3>
           <p>{h.verifyText}</p>
           <Link href="/explorer">{h.verifyLink} →</Link>
+        </li>
+        <li className="card tile">
+          <p className="state-pill live">{h.live}</p>
+          <h3 className="tile-title">{cmp.homeTitle}</h3>
+          <p>{cmp.homeText}</p>
+          <Link href="/compare">{cmp.homeLink} →</Link>
         </li>
         <li className="card tile">
           <p className="state-pill live">{h.charging}</p>

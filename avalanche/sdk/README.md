@@ -30,6 +30,9 @@ const { ok } = await verifyReceipt(receipt);
 | `bindDecision(policyRecord, o)` | A payer-signed receipt of one policy decision (`nirium-decision-v1`, see `../../docs/decision-receipt-v1.md`), built from what the policy passes to `onDecision`. A DENY or WAIT signs no payment, so this receipt is the only record of it. `hashOnly: true` keeps the content private. `collectDecisions()` gives an `onDecision` observer that keeps the records to sign after the attempt. |
 | `verifyDecision(doc, { record })` | Format, hash and payer signature of a decision receipt. Nothing on-chain to check: a refusal leaves nothing there. |
 | `verifyReceipt(doc)` | The chain verifier (`../verify-evm-core.mjs`), the same code the CLI and the browser run. |
+| `sealReceipt({ doc, account })` | A ledger date for a receipt: one transaction from the caller to itself with the receipt's statement as the input. Mainnet needs `allowMainnet: true`. |
+| `verifySeal(doc, { tx })` | Checks that transaction and returns its block and time: the record existed by then. |
+| `compareReceipts({ decision, payment })` | What the policy authorized, what the receipt says and what the chain shows, side by side, with the fields that differ. It does not decide who is right. |
 
 The receipt adds what the chain does not keep: who declared the payment and what it was for. It
 does not prove delivery. Format: `../../docs/payment-binding-v1.md`.
@@ -37,7 +40,7 @@ does not prove delivery. Format: `../../docs/payment-binding-v1.md`.
 ## Tests
 
 ```bash
-cd .. && npm ci && npm run test:sdk   # 14 tests
+cd .. && npm ci && npm run test:sdk
 ```
 
 The pay/charge loop runs offline against a local fake facilitator that checks the payer's

@@ -183,3 +183,20 @@ set -a; . <cchain.env>; set +a
 NIRIUM_ALLOW_MAINNET=1 NIRIUM_PQ_SEED_FILE=<seed file> node avalanche/sdk/examples/pq-selftest.mjs --network eip155:43114 \
   --ref selftest-2026-12-05-cchain-pq-01 --before evidence/2026-11-26/cchain-mainnet-binding.json --out-dir evidence/2026-12-05 --new-key
 ```
+
+## Ledger date and comparison (Avalanche Fuji, 16 Dec 2026)
+
+`2026-12-16/`: what the policy authorized against what was paid, and a refusal with a ledger date. Team
+self-test with test tokens, not usage.
+
+| Step | Transaction | Result |
+|---|---|---|
+| The policy allows 0.01 USDC and it is paid | [`0xca682926…5ef2`](https://testnet.snowtrace.io/tx/0xca6829263fbea6138f6b3efa39b618504098740fc36dae1681dedabb76475ef2) | `compareReceipts` finds no difference between `allowed-decision.json`, `payment-binding.json` and the transfer |
+| A lower limit refuses the next payment | none: nothing was signed | `denied-decision.json`; nothing settled with its nonce (`authorizationState` is false) |
+| The refusal gets a ledger date | [`0x9f008f5f…3f2a`](https://testnet.snowtrace.io/tx/0x9f008f5f335064de6f7a7ea87db34760eb0199f8ca8d7957f697c96478e53f2a) | The refusal existed by block 62775325, 2026-12-16T19:47:24Z (`denied-decision-seal.json`) |
+
+```bash
+cd avalanche && npm ci
+node verify-evm-receipt.mjs ../evidence/2026-12-16/payment-binding.json --decision ../evidence/2026-12-16/allowed-decision.json
+node verify-evm-receipt.mjs ../evidence/2026-12-16/denied-decision.json --seal 0x9f008f5f335064de6f7a7ea87db34760eb0199f8ca8d7957f697c96478e53f2a
+```

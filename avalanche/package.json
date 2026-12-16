@@ -34,6 +34,8 @@
     "./receipt": "./sdk/receipt.mjs",
     "./decision": "./sdk/decision.mjs",
     "./verify": "./verify-evm-core.mjs",
+    "./verify/seal": "./verify-evm-seal.mjs",
+    "./compare": "./sdk/compare.mjs",
     "./package.json": "./package.json",
     "./pq": "./sdk/pq.mjs",
     "./verify/pq": "./verify-evm-pq.mjs"
@@ -49,6 +51,8 @@
     "policy/payto-proof.mjs",
     "verify-evm-core.mjs",
     "verify-evm-pq.mjs",
+    "verify-evm-seal.mjs",
+    "verify-evm-seller.mjs",
     "verify-evm-receipt.mjs"
   ],
   "scripts": {

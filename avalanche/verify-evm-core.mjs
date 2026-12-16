@@ -45,6 +45,7 @@ import {
 } from "viem";
 import { avalanche, avalancheFuji } from "viem/chains";
 import { verifyPqSignature, checkPqRegistration, PQ_REGISTRY } from "./verify-evm-pq.mjs";
+import { sellerSignerCheck } from "./verify-evm-seller.mjs";
 
 export const VERSION = "nirium-payment-binding-v1";
 export const STATEMENT_PREFIX = "nirium-audit-v1:";
@@ -53,6 +54,13 @@ const CHAINS = {
   "eip155:43114": { chain: avalanche, usdc: "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E" },
   "eip155:43113": { chain: avalancheFuji, usdc: "0x5425890298aed601595a70AB815c96711a31Bc65" },
 };
+
+/** The viem chain of a supported CAIP-2 network; throws on any other. */
+export function chainOf(network) {
+  const net = Object.hasOwn(CHAINS, String(network)) ? CHAINS[network] : undefined;
+  if (!net) throw new Error(`unsupported network ${network}`);
+  return net.chain;
+}
 
 const ABI = parseAbi([
   "event Transfer(address indexed from, address indexed to, uint256 value)",
@@ -192,7 +200,7 @@ function base64UrlToText(s) {
 
 /**
  * The signed payload of an x402 Offer and Receipt receipt ({ format, payload?, signature }), or an
- * Error. Only reads it: the seller's signature and key are NOT checked here (that is @x402/extensions).
+ * Error. Only reads it: who signed it is sellerSignerCheck (verify-evm-seller.mjs), when asked for.
  */
 export function sellerReceiptPayload(receipt) {
   if (!isPlain(receipt)) return new Error("seller receipt is not an object");
@@ -226,9 +234,10 @@ const bodyBytes = (b) => (typeof b === "string" ? stringToBytes(b) : b instanceo
 /**
  * Checks of the extensions a payment record may carry (§2, §4, §6).
  * @param {object} record
- * @param {object} [o] { sellerReceipt: the seller's receipt object, responseBody: bytes or string }
+ * @param {object} [o] { sellerReceipt: the seller's receipt object, responseBody: bytes or string,
+ *   sellerSigner: only says that the signer is checked apart (sellerSignatureChecks) }
  */
-export function paymentExtensionChecks(record, { sellerReceipt, responseBody } = {}) {
+export function paymentExtensionChecks(record, { sellerReceipt, responseBody, sellerSigner } = {}) {
   const checks = [];
   const add = (name, ok, detail = "") => checks.push({ name, ok: !!ok, detail });
   const p = record?.payment ?? {};
@@ -253,10 +262,11 @@ export function paymentExtensionChecks(record, { sellerReceipt, responseBody } =
       if (digest !== null) add("sha256(canonical(seller receipt)) == seller.sha256", digest === s.sha256, `computed=${digest}`);
       add("seller receipt format == seller.format", sellerReceipt?.format === s.format, `receipt=${sellerReceipt?.format}`);
       const payload = sellerReceiptPayload(sellerReceipt);
+      const signer = sellerSigner === undefined ? " (seller signature NOT checked)" : "";
       if (payload instanceof Error) add("seller receipt payload readable", false, payload.message);
       else {
         const conflicts = sellerReceiptConflicts(payload, p);
-        add("seller receipt payload matches this payment (seller signature NOT checked)", conflicts.length === 0, conflicts.join("; "));
+        add(`seller receipt payload matches this payment${signer}`, conflicts.length === 0, conflicts.join("; "));
       }
     }
   }
@@ -273,6 +283,15 @@ export function paymentExtensionChecks(record, { sellerReceipt, responseBody } =
     }
   }
   return checks;
+}
+
+// Who signed the seller's receipt, only when the caller says which address it expects (§4).
+async function sellerSignatureChecks(record, { sellerReceipt, sellerSigner }) {
+  if (sellerSigner === undefined) return [];
+  const missing = (why) => [{ name: "seller receipt signed by the expected address", ok: false, detail: why }];
+  if (record?.seller === undefined) return missing("this receipt does not bind a seller's receipt");
+  if (sellerReceipt === undefined) return missing("the seller's receipt was not provided");
+  return [await sellerSignerCheck(sellerReceipt, sellerSigner, record.payment?.to)];
 }
 
 // Throws when the document lacks what any check needs; returns the parts the checks use.
@@ -326,9 +345,9 @@ async function agentChecks(doc, p, requireSig, add) {
  * that the document is well-formed and signed; `scope: "document"` says so. The conformance
  * vectors (vectors/) run this.
  * @param {object} doc
- * @param {object} [o] { requireSig = true, sellerReceipt, responseBody }
+ * @param {object} [o] { requireSig = true, sellerReceipt, responseBody, sellerSigner }
  */
-export async function verifyBindingDocument(doc, { requireSig = true, sellerReceipt, responseBody } = {}) {
+export async function verifyBindingDocument(doc, { requireSig = true, sellerReceipt, responseBody, sellerSigner } = {}) {
   const checks = [];
   const add = (name, ok, detail = "") => checks.push({ name, ok: !!ok, detail });
   let parsed;
@@ -342,16 +361,21 @@ export async function verifyBindingDocument(doc, { requireSig = true, sellerRece
     const sig = verifyPqSignature(doc.pq, doc.content_sha256);
     add("pq: ML-DSA-65 signature over nirium-audit-v1:<content_sha256>", sig.ok, sig.error ?? "NIST FIPS 204");
   }
-  for (const c of paymentExtensionChecks(doc.record, { sellerReceipt, responseBody })) checks.push(c);
+  checks.push(...paymentExtensionChecks(doc.record, { sellerReceipt, responseBody, sellerSigner }));
+  checks.push(...await sellerSignatureChecks(doc.record, { sellerReceipt, sellerSigner }));
   return { ok: checks.every((c) => c.ok), scope: "document", checks };
 }
 
 /**
  * Full check of a payment receipt: the document (verifyBindingDocument) and the transfer on chain.
- * @param {object} [o] { requireSig = true, requirePq = false, rpc, sellerReceipt, responseBody }
+ * @param {object} [o] { requireSig = true, requirePq = false, rpc, sellerReceipt, responseBody, sellerSigner }
+ *   sellerSigner: "payTo" or a 0x address; the seller's EIP-712 receipt must be signed by it.
+ * @returns {Promise<{ ok, checks, transfer }>} transfer: what the chain shows at the receipt's log
+ *   ({ from, to, value, asset, blockNumber, nonceUsed }), or null when there is no such transfer.
  */
-export async function verifyBinding(doc, { requireSig = true, requirePq = false, rpc, sellerReceipt, responseBody } = {}) {
+export async function verifyBinding(doc, { requireSig = true, requirePq = false, rpc, sellerReceipt, responseBody, sellerSigner } = {}) {
   const checks = [];
+  let transfer = null;
   const add = (name, ok, detail = "") => checks.push({ name, ok: !!ok, detail });
 
   const parsed = parseBinding(doc);
@@ -384,6 +408,10 @@ export async function verifyBinding(doc, { requireSig = true, requirePq = false,
       const isTransfer = ev?.eventName === "Transfer";
       add(`log ${idx} is Transfer`, isTransfer, ev ? `event=${ev.eventName}` : "not decodable");
       if (isTransfer) {
+        transfer = {
+          from: getAddress(ev.args.from), to: getAddress(ev.args.to), value: ev.args.value.toString(),
+          asset: getAddress(log.address), blockNumber: Number(receipt.blockNumber), nonceUsed: false,
+        };
         add("Transfer.from == payment.from", eqAddr(ev.args.from, p.from), `log=${ev.args.from}`);
         add("Transfer.to == payment.to", eqAddr(ev.args.to, p.to), `log=${ev.args.to}`);
         add("Transfer.value == payment.amount", ev.args.value === amount, `log=${ev.args.value} record=${amount}`);
@@ -396,6 +424,7 @@ export async function verifyBinding(doc, { requireSig = true, requirePq = false,
       .filter((e) => e?.eventName === "AuthorizationUsed");
     const match = auths.find((e) => eqAddr(e.args.authorizer, p.from)
       && e.args.nonce.toLowerCase() === String(p.x402.nonce).toLowerCase());
+    if (transfer) transfer.nonceUsed = !!match && receipt.status === "success";
     add("AuthorizationUsed(payment.from, x402.nonce) in same tx", match,
       `found ${auths.length}: ${auths.map((e) => `${e.args.authorizer}/${e.args.nonce}`).join(" ; ") || "none"}`);
   }
@@ -431,6 +460,7 @@ export async function verifyBinding(doc, { requireSig = true, requirePq = false,
     }
   }
 
-  for (const c of paymentExtensionChecks(doc.record, { sellerReceipt, responseBody })) checks.push(c);
-  return { ok: checks.every((c) => c.ok), checks };
+  checks.push(...paymentExtensionChecks(doc.record, { sellerReceipt, responseBody, sellerSigner }));
+  checks.push(...await sellerSignatureChecks(doc.record, { sellerReceipt, sellerSigner }));
+  return { ok: checks.every((c) => c.ok), checks, transfer };
 }

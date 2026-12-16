@@ -36,7 +36,8 @@ One case per file:
 
 The payer key is a test key whose private key is public on purpose:
 `sha256("nirium receipt vectors: payer")` as a secp256k1 private key; receipts are signed with EIP-191. Seller receipts carry placeholder signatures: the vectors test the digest and
-the payload fields a payer binds, never the seller's own signature.
+the payload fields a payer binds, never the seller's own signature. That check has its own tests, with a
+receipt signed by the official `@x402/extensions` package (`avalanche/sdk/test/seal-compare.test.mjs`).
 
 `d04-allowed-joins-payment` and `p02-attempt` describe the same attempt: their `intent.attempt` and
 `payment.attempt` are equal.

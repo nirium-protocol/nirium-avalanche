@@ -1,0 +1,40 @@
+{
+  "version": "nirium-decision-v1",
+  "content_sha256": "9eec4e8a5e16fbc1de6c21dc6962d1c18986b54c9f6ac2392b99f58657427420",
+  "record": {
+    "decision": {
+      "code": "AMOUNT_OVER_LIMIT",
+      "outcome": "DENY",
+      "policyVersion": "rules-v1",
+      "reason": "amount 10000 above limit 5000"
+    },
+    "intent": {
+      "amount": "10000",
+      "asset": "0x5425890298aed601595a70AB815c96711a31Bc65",
+      "attempt": "ef51b23f94074d076c63fd80d6acf4b576903e89a727305dd0d2c027d0acf7a1",
+      "contextHash": "c0bca6fe683b4b5e999a2397084ea78f3b27c1619090265fa435e853af9b82a1",
+      "decimals": 6,
+      "from": "0x9deC1D6AD171bEb9b0cFd5AfC27895346f49637D",
+      "method": "GET",
+      "network": "eip155:43113",
+      "nonce": "0x81c575ddb8c27c6f2a2c2ac727724bcf95f38b916dbcf4cefc8cb7c820ca5dbe",
+      "payloadHash": "150caacd62fc151519d02e53fff3d13bb0b597b56147c8c49ffc1e0d45c1dd07",
+      "resource": "http://127.0.0.1:43315/data",
+      "to": "0x241d8C05f2a33F8701B933B704d329CC88367007"
+    },
+    "labels": [
+      "selftest"
+    ],
+    "purpose": {
+      "note": "Refused before signing: $0.01 is above the $0.005 limit",
+      "ref": "selftest-2026-12-16-fuji-seal-deny"
+    }
+  },
+  "agent": {
+    "alg": "eip191-secp256k1",
+    "key": "0x9deC1D6AD171bEb9b0cFd5AfC27895346f49637D",
+    "signature": "0xcd1584842dcf949753bd5243a1313229279ae59969af883774fd9ed939c162703cec1618ab9ef8035332dafe8ed9ac48bfadb9c6e98f8f63bfcca1e086cbd7901b",
+    "statement": "nirium-audit-v1:9eec4e8a5e16fbc1de6c21dc6962d1c18986b54c9f6ac2392b99f58657427420"
+  },
+  "network": "eip155:43113"
+}

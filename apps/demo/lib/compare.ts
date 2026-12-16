@@ -1,0 +1,62 @@
+// The logic of the compare page: reads what was pasted, runs the library and names the result.
+// Nothing leaves the browser except the read-only RPC calls to the receipts' own network.
+import { compareReceipts, type Comparison } from "nirium-avalanche/compare";
+import { verifySeal, type SealResult } from "nirium-avalanche/verify/seal";
+import { classify } from "./receipt.ts";
+import { HASH_RE, formatUnits, rpcFailureOf, type RpcFailure } from "./chain.ts";
+
+export type CompareInput = { decision: string; payment: string; seal: string };
+export type Problem =
+  | { kind: "not-a-decision" | "hash-only" | "not-a-payment" | "bad-seal" | "unknown-network" }
+  | { kind: "rpc"; failure: RpcFailure }
+  | { kind: "bad-input"; message: string };
+export type VerdictKey = "unverified" | "unrelated" | "refusal-paid" | "differs" | "same" | "nonce-used" | "refusal-unpaid" | "no-payment";
+export type Parsed = { decision: any; payment: any | undefined; sealTx: string; network: string };
+export type CompareResult = { verdict: VerdictKey; comparison: Comparison; seal: SealResult | null; sealTx: string; network: string };
+
+export function readInputs(v: CompareInput): Parsed | { problem: Problem } {
+  const no = (kind: "not-a-decision" | "hash-only" | "not-a-payment" | "bad-seal" | "unknown-network") => ({ problem: { kind } as Problem });
+  const d = classify(v.decision);
+  if (d.kind === "invalid" && d.reason === "unknown-network") return no("unknown-network");
+  if (d.kind !== "decision") return no("not-a-decision");
+  if (!d.doc.record?.intent) return no("hash-only");
+  let payment: any;
+  if (v.payment.trim()) {
+    const p = classify(v.payment);
+    if (p.kind === "invalid" && p.reason === "unknown-network") return no("unknown-network");
+    if (p.kind !== "receipt") return no("not-a-payment");
+    payment = p.doc;
+  }
+  const sealTx = v.seal.trim();
+  if (sealTx && !HASH_RE.test(sealTx)) return no("bad-seal");
+  return { decision: d.doc, payment, sealTx, network: d.network };
+}
+
+/** One name for what the comparison shows. Order matters: a receipt that fails its own checks comes first. */
+export function verdictOf(x: Comparison): VerdictKey {
+  if (!x.decision.ok) return "unverified";
+  if (x.related === false) return "unrelated";
+  if (x.payment && !x.payment.ok) return "unverified";
+  if (x.paidDespiteRefusal) return "refusal-paid";
+  if (x.differences.length) return "differs";
+  if (x.related) return "same";
+  if (!x.permitted) return x.nonce?.used ? "nonce-used" : "refusal-unpaid";
+  return "no-payment";
+}
+
+export async function runCompare(p: Parsed): Promise<CompareResult | { problem: Problem }> {
+  try {
+    const [comparison, seal] = await Promise.all([
+      compareReceipts({ decision: p.decision, payment: p.payment }),
+      p.sealTx ? verifySeal(p.decision, { tx: p.sealTx }) : Promise.resolve(null),
+    ]);
+    return { verdict: verdictOf(comparison), comparison, seal, sealTx: p.sealTx, network: p.network };
+  } catch (e) {
+    const failure = rpcFailureOf(e);
+    if (failure) return { problem: { kind: "rpc", failure } };
+    return { problem: { kind: "bad-input", message: String((e as Error)?.message ?? e).split("\n")[0] } };
+  }
+}
+
+/** USDC units for the amount; anything else as it is. */
+export const shown = (field: string, value: string) => (field === "amount" && /^\d+$/.test(value) ? `${formatUnits(value, 6)} USDC` : value);
