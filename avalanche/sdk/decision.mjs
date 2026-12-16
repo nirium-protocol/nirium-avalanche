@@ -5,9 +5,12 @@
 // No Node-only APIs: runs in Node and in the browser, like the receipt verifier.
 
 import { getAddress, isAddressEqual, verifyMessage } from "viem";
-import { canonicalize, contentSha256, STATEMENT_PREFIX } from "../verify-evm-core.mjs";
+import {
+  canonicalize, contentSha256, STATEMENT_PREFIX, attemptOf, decisionCodeProblem, decisionExtensionChecks, DECISION_CODES,
+} from "../verify-evm-core.mjs";
 import { NETWORKS, USDC_DECIMALS } from "./networks.mjs";
 
+export { DECISION_CODES };
 export const DECISION_VERSION = "nirium-decision-v1";
 export const DECISION_OUTCOMES = Object.freeze([
   "ALLOWED", "SIGNED", "DENY", "WAIT", "TIMEOUT", "ENGINE_ERROR", "EXPIRED", "UNBOUND", "MALFORMED",
@@ -38,11 +41,21 @@ export function decisionRecord(policyRecord, { ref, note, labels = [] } = {}) {
   if (nonempty(d.policyVersion)) decision.policyVersion = String(d.policyVersion);
   const reason = nonempty(d.reason) ? d.reason : (nonempty(policyRecord.error) ? policyRecord.error : undefined);
   if (reason) decision.reason = String(reason).slice(0, 280);
+  // A refusal code (and, for PAYTO_MISMATCH, its evidence) only for the outcome the policy decided:
+  // a DENY/WAIT the policy returned. Other outcomes are already codes.
+  if ((outcome === "DENY" || outcome === "WAIT") && d.code !== undefined) {
+    const problem = decisionCodeProblem(outcome, d.code, d.evidence);
+    if (problem) throw new Error(`decisionRecord: ${problem}`);
+    decision.code = d.code;
+    if (d.evidence !== undefined) decision.evidence = { ...d.evidence };
+  }
   const intent = {
     amount: String(a.amount), asset: getAddress(a.verifyingContract), contextHash: String(c.contextHash),
     decimals: USDC_DECIMALS, from: getAddress(a.from), method: String(c.method), network: String(network),
-    nonce: String(a.nonce), payloadHash: String(a.payloadHash), resource: String(c.url), to: getAddress(a.to),
+    nonce: String(a.nonce).toLowerCase(), payloadHash: String(a.payloadHash), resource: String(c.url), to: getAddress(a.to),
   };
+  // Same id as payment.attempt in the receipt of the payment, if this attempt settles.
+  intent.attempt = attemptOf(intent);
   const record = { decision, intent, labels: [...labels].map(String) };
   if (nonempty(ref)) record.purpose = note ? { note: String(note), ref } : { ref };
   return JSON.parse(canonicalize(record));
@@ -92,6 +105,8 @@ export async function verifyDecision(doc, { record: heldRecord } = {}) {
       d.record ? undefined : "record held by the verifier (hash-only document)");
     check("decision.outcome is a known outcome", DECISION_OUTCOMES.includes(record?.decision?.outcome), String(record?.decision?.outcome));
     check("record.intent.network == network", record?.intent?.network === d.network);
+    // Extensions (docs/receipt-extensions-v1.md): intent.attempt, decision.code, decision.evidence.
+    for (const c of decisionExtensionChecks(record)) check(c.name, c.ok, c.detail || undefined);
   }
   const ag = d.agent ?? {};
   const statementOk = check("agent.statement == nirium-audit-v1:<content_sha256>", ag.statement === STATEMENT_PREFIX + d.content_sha256);

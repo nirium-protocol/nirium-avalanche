@@ -1,0 +1,49 @@
+{
+  "id": "p11-seller-bad-format",
+  "kind": "payment-binding",
+  "expect": "invalid",
+  "description": "seller.format must be jws or eip712.",
+  "doc": {
+    "version": "nirium-payment-binding-v1",
+    "content_sha256": "e2793264ab0fabde13d0b7b828bebb6b79b0669e22d5bb4c72c7b7347c1f628f",
+    "record": {
+      "labels": [
+        "vector"
+      ],
+      "payment": {
+        "amount": "10000",
+        "asset": "0x5425890298aed601595a70AB815c96711a31Bc65",
+        "attempt": "fe96c7431c8c032f531ba52457569c6b4b22cf76255e86ebba98881b60212ea4",
+        "decimals": 6,
+        "from": "0xE377b107e698F6a90Ec3aAe4D84c7c162Bc233ba",
+        "locator": {
+          "index": 7,
+          "kind": "evm-log"
+        },
+        "network": "eip155:43113",
+        "to": "0xd6D2101C1964996968C1f9dEBB8458e60B8b8d1B",
+        "tx": "0x5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+        "x402": {
+          "nonce": "0xf3a9c2e1b4d5a697f3a9c2e1b4d5a697f3a9c2e1b4d5a697f3a9c2e1b4d5a697",
+          "resource": "https://seller.example/v1/report",
+          "scheme": "exact"
+        }
+      },
+      "purpose": {
+        "note": "",
+        "ref": "order-42"
+      },
+      "seller": {
+        "format": "pdf",
+        "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      }
+    },
+    "agent": {
+      "alg": "eip191-secp256k1",
+      "key": "0xE377b107e698F6a90Ec3aAe4D84c7c162Bc233ba",
+      "signature": "0x92bbf85e3d0abfafc6144fdd016187e0d3140fc2fb102b197dd0243c693d7c8573d2dbe25793ce6b22376e6e2a6f3bf1801991351bfde44f26b41427fb0394ac1c",
+      "statement": "nirium-audit-v1:e2793264ab0fabde13d0b7b828bebb6b79b0669e22d5bb4c72c7b7347c1f628f"
+    },
+    "network": "eip155:43113"
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "id": "p03-attempt-wrong",
+  "kind": "payment-binding",
+  "expect": "invalid",
+  "description": "payment.attempt that is not the attempt of this payment (re-hashed and re-signed, so only the attempt check fails).",
+  "doc": {
+    "version": "nirium-payment-binding-v1",
+    "content_sha256": "a795078be73d833abb0a31a51a04a0e2f539c59eb3fd84df9a6378851603c5f5",
+    "record": {
+      "labels": [
+        "vector"
+      ],
+      "payment": {
+        "amount": "10000",
+        "asset": "0x5425890298aed601595a70AB815c96711a31Bc65",
+        "attempt": "0000000000000000000000000000000000000000000000000000000000000000",
+        "decimals": 6,
+        "from": "0xE377b107e698F6a90Ec3aAe4D84c7c162Bc233ba",
+        "locator": {
+          "index": 7,
+          "kind": "evm-log"
+        },
+        "network": "eip155:43113",
+        "to": "0xd6D2101C1964996968C1f9dEBB8458e60B8b8d1B",
+        "tx": "0x5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+        "x402": {
+          "nonce": "0xf3a9c2e1b4d5a697f3a9c2e1b4d5a697f3a9c2e1b4d5a697f3a9c2e1b4d5a697",
+          "resource": "https://seller.example/v1/report",
+          "scheme": "exact"
+        }
+      },
+      "purpose": {
+        "note": "",
+        "ref": "order-42"
+      }
+    },
+    "agent": {
+      "alg": "eip191-secp256k1",
+      "key": "0xE377b107e698F6a90Ec3aAe4D84c7c162Bc233ba",
+      "signature": "0x36210b55ae846c25fef5dc4c4e615c7393385d8f59fa58b889b0f5717ab4d9ce7e08699439e4f580e53353dd6e2ba7420ad04d49c774907369a04f760be164c61b",
+      "statement": "nirium-audit-v1:a795078be73d833abb0a31a51a04a0e2f539c59eb3fd84df9a6378851603c5f5"
+    },
+    "network": "eip155:43113"
+  }
+}

@@ -87,6 +87,19 @@ Since 4 Dec 2026 a receipt may carry a second signature next to `agent`:
 
 Registry: Fuji `0x3aE0F4004bb67B8f754DE1fa8EA666A1B301D5b3`, C-Chain mainnet `0xE7791Fa06FE503AacE8fa4f6FC2DFdc3922ba0a0`.
 
+## Optional fields (receipt extensions)
+
+Inside `record`, covered by `content_sha256`, checked when present
+([receipt-extensions-v1.md](receipt-extensions-v1.md)); the version string does not change:
+
+- `payment.attempt`: the id of this payment attempt, equal to `intent.attempt` in its decision
+  receipt. x402 receipts that name their `x402.resource` (not `"unknown"`) only. `bindReceipt` adds it.
+- `seller`: `{ format, sha256 }` of the seller's own signed receipt (x402 Offer and Receipt
+  extension), when the seller sent one. Pass it to `bindReceipt({ sellerReceipt })`.
+- `response`: `{ sha256 }` of the body the payer received. Pass it as `bindReceipt({ responseBody })`.
+
+`canonical(record)` is RFC 8785 (JCS); values it cannot represent are refused.
+
 ## What it does not prove
 
 The chain proves the transfer. The receipt adds who declared it and what it was for (`purpose`).

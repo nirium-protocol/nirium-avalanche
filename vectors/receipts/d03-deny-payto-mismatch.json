@@ -1,0 +1,50 @@
+{
+  "id": "d03-deny-payto-mismatch",
+  "kind": "decision",
+  "expect": "valid",
+  "description": "DENY PAYTO_MISMATCH with the evidence of what was read, where and when.",
+  "doc": {
+    "version": "nirium-decision-v1",
+    "content_sha256": "e895d623f891fa5bfad79794416b38bb847465b940d606f0f6a70950a58b299a",
+    "record": {
+      "decision": {
+        "code": "PAYTO_MISMATCH",
+        "evidence": {
+          "check": "x402payto1",
+          "fetchedAt": "2026-12-16T18:00:00.000Z",
+          "host": "seller.example",
+          "source": "dns"
+        },
+        "outcome": "DENY",
+        "policyVersion": "rules-v1"
+      },
+      "intent": {
+        "amount": "10000",
+        "asset": "0x5425890298aed601595a70AB815c96711a31Bc65",
+        "attempt": "fe96c7431c8c032f531ba52457569c6b4b22cf76255e86ebba98881b60212ea4",
+        "contextHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "decimals": 6,
+        "from": "0xE377b107e698F6a90Ec3aAe4D84c7c162Bc233ba",
+        "method": "GET",
+        "network": "eip155:43113",
+        "nonce": "0xf3a9c2e1b4d5a697f3a9c2e1b4d5a697f3a9c2e1b4d5a697f3a9c2e1b4d5a697",
+        "payloadHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "resource": "https://seller.example/v1/report",
+        "to": "0xd6D2101C1964996968C1f9dEBB8458e60B8b8d1B"
+      },
+      "labels": [
+        "vector"
+      ],
+      "purpose": {
+        "ref": "order-42"
+      }
+    },
+    "agent": {
+      "alg": "eip191-secp256k1",
+      "key": "0xE377b107e698F6a90Ec3aAe4D84c7c162Bc233ba",
+      "signature": "0x9b3aacfee61508cc69610eb971c67ac15cb3972373bc8b163a2e026ebccf33fe4830761fbe30e237d1e6e613fb745114640ad97e6ebbd75cc5945ecfa463a73f1c",
+      "statement": "nirium-audit-v1:e895d623f891fa5bfad79794416b38bb847465b940d606f0f6a70950a58b299a"
+    },
+    "network": "eip155:43113"
+  }
+}

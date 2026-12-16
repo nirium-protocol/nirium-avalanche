@@ -35,7 +35,8 @@ app. Settlement is done by PayAI, an independent x402 facilitator.
 |---|---|
 | `nirium-avalanche` | `x402Serve`, `createX402Fetch`, `settlementOf`, `bindReceipt`, `verifyReceipt`, `createRulesPolicy` |
 | `nirium-avalanche/policy` | The pre-sign policy gate (decodes what is about to be signed, asks your policy, signs only on a bound ALLOW) |
-| `nirium-avalanche/policy/rules` | A small reference policy engine: max amount, approval line, allowlists |
+| `nirium-avalanche/policy/rules` | A small reference policy engine: max amount, approval line, allowlists, a refusal code on every DENY/WAIT, and an optional payout-proof check (`payToProof`) |
+| `nirium-avalanche/policy/payto-proof` | `checkPayToProof`: is this payTo one the seller publishes (draft x402 Payout Proofs, DNS and well-known file)? |
 | `nirium-avalanche/receipt` | `bindReceipt` and `verifyReceipt` on their own, without the Express middleware |
 | `nirium-avalanche/decision` | Decision receipts: `bindDecision`, `verifyDecision`, `collectDecisions` (also exported from `nirium-avalanche`) |
 | `nirium-avalanche/verify` | The receipt verifier as a library. No Node-only code, so it runs in Node and in the browser |
@@ -46,6 +47,8 @@ Check a receipt from the command line:
 
 ```bash
 npx -p nirium-avalanche nirium-verify-evm receipt.json
+# with what you received: the seller's receipt and the response body
+npx -p nirium-avalanche nirium-verify-evm receipt.json --seller-receipt seller.json --response-body body.bin
 ```
 
 Exit code 0 means valid, 1 means a check failed, 2 means bad input.

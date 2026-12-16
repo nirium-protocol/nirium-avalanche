@@ -11,6 +11,7 @@ import {
   x402Serve, createX402Fetch, createRulesPolicy, X402PolicyError,
   bindDecision, verifyDecision, decisionRecord, collectDecisions, DECISION_VERSION,
 } from "../index.mjs";
+import { attemptOf } from "../../verify-evm-core.mjs";
 
 const FUJI = "eip155:43113";
 const FUJI_USDC = "0x5425890298aed601595a70AB815c96711a31Bc65";
@@ -57,7 +58,11 @@ test("a DENY that never reached the chain gets a payer-signed receipt saying wha
   const { doc, record } = await bindDecision(records[0], { signer: payer, ref: "order-deny", labels: ["test"] });
   assert.equal(doc.version, DECISION_VERSION);
   assert.equal(doc.network, FUJI);
-  assert.deepEqual(record.decision, { outcome: "DENY", policyVersion: "rules-v1", reason: "amount 10000 above limit 5000" });
+  assert.deepEqual(record.decision, { code: "AMOUNT_OVER_LIMIT", outcome: "DENY", policyVersion: "rules-v1", reason: "amount 10000 above limit 5000" });
+  // The attempt id is the one the payment receipt would carry if this payment had settled.
+  const { attempt: id, contextHash, decimals, method, payloadHash, ...seven } = record.intent;
+  assert.deepEqual(Object.keys(seven), ["amount", "asset", "from", "network", "nonce", "resource", "to"]);
+  assert.equal(id, attemptOf(seven));
   assert.equal(record.intent.amount, "10000");
   assert.equal(record.intent.asset, FUJI_USDC);
   assert.equal(record.intent.decimals, 6);
@@ -75,6 +80,7 @@ test("WAIT, and an ALLOW followed by SIGNED, each get their own receipt", async 
   assert.deepEqual(w.records.map((r) => r.outcome), ["WAIT"]);
   const wait = await bindDecision(w.records[0], { signer: payer, ref: "order-wait" });
   assert.equal(wait.record.decision.outcome, "WAIT");
+  assert.equal(wait.record.decision.code, "NEEDS_APPROVAL");
   assert.equal((await verifyDecision(wait.doc)).ok, true);
 
   const a = await attempt({ maxAmount: "10000", allowPayTo: [payTo] });

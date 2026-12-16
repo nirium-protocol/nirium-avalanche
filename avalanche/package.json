@@ -30,6 +30,7 @@
     "./policy": "./policy/evm-policy.mjs",
     "./policy/x402-fetch": "./policy/x402-fetch.mjs",
     "./policy/rules": "./policy/rules-policy.mjs",
+    "./policy/payto-proof": "./policy/payto-proof.mjs",
     "./receipt": "./sdk/receipt.mjs",
     "./decision": "./sdk/decision.mjs",
     "./verify": "./verify-evm-core.mjs",
@@ -45,6 +46,7 @@
     "policy/evm-policy.mjs",
     "policy/x402-fetch.mjs",
     "policy/rules-policy.mjs",
+    "policy/payto-proof.mjs",
     "verify-evm-core.mjs",
     "verify-evm-pq.mjs",
     "verify-evm-receipt.mjs"

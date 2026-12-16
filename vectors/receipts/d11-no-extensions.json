@@ -1,0 +1,43 @@
+{
+  "id": "d11-no-extensions",
+  "kind": "decision",
+  "expect": "valid",
+  "description": "A decision receipt without attempt or code: what every one was before.",
+  "doc": {
+    "version": "nirium-decision-v1",
+    "content_sha256": "a8b49706c0e9dae4059717023539366867f9ec062fd972e0e78aa303b3f4fe75",
+    "record": {
+      "decision": {
+        "outcome": "DENY",
+        "policyVersion": "rules-v1",
+        "reason": "amount 10000 above limit 5000"
+      },
+      "intent": {
+        "amount": "10000",
+        "asset": "0x5425890298aed601595a70AB815c96711a31Bc65",
+        "contextHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "decimals": 6,
+        "from": "0xE377b107e698F6a90Ec3aAe4D84c7c162Bc233ba",
+        "method": "GET",
+        "network": "eip155:43113",
+        "nonce": "0xf3a9c2e1b4d5a697f3a9c2e1b4d5a697f3a9c2e1b4d5a697f3a9c2e1b4d5a697",
+        "payloadHash": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "resource": "https://seller.example/v1/report",
+        "to": "0xd6D2101C1964996968C1f9dEBB8458e60B8b8d1B"
+      },
+      "labels": [
+        "vector"
+      ],
+      "purpose": {
+        "ref": "order-42"
+      }
+    },
+    "agent": {
+      "alg": "eip191-secp256k1",
+      "key": "0xE377b107e698F6a90Ec3aAe4D84c7c162Bc233ba",
+      "signature": "0x26db38390fa96f9663cb0403c9c92909bc0c1e1fc5cd6a9982893e942e9e6d9111e8766d5927cc9ace3df6dbda60fa1416819d7dec42f264ba7da4c5c2e0b8921c",
+      "statement": "nirium-audit-v1:a8b49706c0e9dae4059717023539366867f9ec062fd972e0e78aa303b3f4fe75"
+    },
+    "network": "eip155:43113"
+  }
+}

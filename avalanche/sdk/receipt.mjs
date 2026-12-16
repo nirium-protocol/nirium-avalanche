@@ -6,7 +6,10 @@
 // (`purpose`). It does not prove delivery.
 
 import { createPublicClient, http, decodeEventLog, parseAbi, isAddressEqual, getAddress } from "viem";
-import { contentSha256, canonicalize, sha256Hex, verifyBinding, VERSION, STATEMENT_PREFIX } from "../verify-evm-core.mjs";
+import {
+  contentSha256, canonicalize, sha256Hex, sha256BytesHex, verifyBinding, verifyBindingDocument, VERSION, STATEMENT_PREFIX,
+  paymentAttemptOf, sellerReceiptPayload, sellerReceiptConflicts,
+} from "../verify-evm-core.mjs";
 import { getNetwork, USDC_DECIMALS } from "./networks.mjs";
 import { attestPq } from "./pq.mjs";
 
@@ -35,11 +38,29 @@ function sortKeys(v) {
  * @param {string} [o.payTo]
  * @param {string} [o.rpcUrl]
  * @param {number} [o.waitMs]   how long to wait for the tx to appear on the RPC, default 60000
+ * @param {object} [o.sellerReceipt] the seller's signed receipt (x402 Offer and Receipt extension; sellerReceiptOf()
+ *                              reads it from the response). Bound as `record.seller` = its format and digest.
+ * @param {Uint8Array|ArrayBuffer|string} [o.responseBody] the body the paid request returned (after content
+ *                              decoding). Bound as `record.response.sha256`.
+ *
+ * With `resource`, the receipt also gets `payment.attempt`, the id its decision receipt carries.
+ * Extensions: docs/receipt-extensions-v1.md.
  */
 export async function bindReceipt(o) {
   const { tx, network, ref } = o;
   if (!/^0x[0-9a-fA-F]{64}$/.test(String(tx))) throw new Error("bindReceipt: tx must be a 0x 32-byte hash");
   if (typeof ref !== "string" || !ref.trim()) throw new Error("bindReceipt: ref (purpose.ref) is required");
+  if (o.sellerReceipt !== undefined) {
+    const sp = sellerReceiptPayload(o.sellerReceipt);
+    if (sp instanceof Error) throw new Error(`bindReceipt: sellerReceipt: ${sp.message}`);
+  }
+  let response;
+  if (o.responseBody !== undefined) {
+    const b = typeof o.responseBody === "string" ? new TextEncoder().encode(o.responseBody)
+      : o.responseBody instanceof ArrayBuffer ? new Uint8Array(o.responseBody) : o.responseBody;
+    if (!(b instanceof Uint8Array)) throw new Error("bindReceipt: responseBody must be a Uint8Array, an ArrayBuffer or a string");
+    response = { sha256: sha256BytesHex(b) };
+  }
   const net = getNetwork(network);
   const client = createPublicClient({ chain: net.chain, transport: http(o.rpcUrl) });
   const chainId = await client.getChainId();
@@ -62,20 +83,31 @@ export async function bindReceipt(o) {
   const auths = decoded.filter((d) => d.ev.eventName === "AuthorizationUsed" && isAddressEqual(d.ev.args.authorizer, payer));
   if (auths.length !== 1) throw new Error(`expected exactly 1 AuthorizationUsed by ${payer}, found ${auths.length}`);
 
+  const payment = {
+    amount: t.ev.args.value.toString(),
+    asset: getAddress(net.usdc),
+    decimals: USDC_DECIMALS,
+    from: payer,
+    locator: { index: t.log.logIndex, kind: "evm-log" },
+    network,
+    to: getAddress(t.ev.args.to),
+    tx,
+    x402: { nonce: auths[0].ev.args.nonce.toLowerCase(), resource: o.resource ?? "unknown", scheme: "exact" },
+  };
+  const attempt = paymentAttemptOf(payment);
+  if (attempt !== undefined) payment.attempt = attempt;
+  let seller;
+  if (o.sellerReceipt !== undefined) {
+    const conflicts = sellerReceiptConflicts(sellerReceiptPayload(o.sellerReceipt), payment);
+    if (conflicts.length) throw new Error(`bindReceipt: the seller's receipt does not match this payment: ${conflicts.join("; ")}`);
+    seller = { format: o.sellerReceipt.format, sha256: contentSha256(o.sellerReceipt) };
+  }
   const record = sortKeys({
     labels: o.labels ?? [],
-    payment: {
-      amount: t.ev.args.value.toString(),
-      asset: getAddress(net.usdc),
-      decimals: USDC_DECIMALS,
-      from: payer,
-      locator: { index: t.log.logIndex, kind: "evm-log" },
-      network,
-      to: getAddress(t.ev.args.to),
-      tx,
-      x402: { nonce: auths[0].ev.args.nonce, resource: o.resource ?? "unknown", scheme: "exact" },
-    },
+    payment,
     purpose: { note: o.note ?? "", ref },
+    ...(response ? { response } : {}),
+    ...(seller ? { seller } : {}),
   });
   const hash = contentSha256(record);
   // Compatible with the Audit Trail verifier: sha256(JSON.stringify(record)) is the same hash.
@@ -97,6 +129,14 @@ export async function bindReceipt(o) {
 }
 
 /** Verifies a receipt against the chain. Returns { ok, checks }. */
-export function verifyReceipt(doc, { requireSignature = true, requirePq = false, rpcUrl } = {}) {
-  return verifyBinding(doc, { requireSig: requireSignature, requirePq, rpc: rpcUrl });
+export function verifyReceipt(doc, { requireSignature = true, requirePq = false, rpcUrl, sellerReceipt, responseBody } = {}) {
+  return verifyBinding(doc, { requireSig: requireSignature, requirePq, rpc: rpcUrl, sellerReceipt, responseBody });
+}
+
+/**
+ * Offline check of a receipt document (no RPC): format, hash, payer signature, extensions.
+ * Returns { ok, scope: "document", checks }; the transfer itself is NOT checked.
+ */
+export function verifyReceiptDocument(doc, { requireSignature = true, sellerReceipt, responseBody } = {}) {
+  return verifyBindingDocument(doc, { requireSig: requireSignature, sellerReceipt, responseBody });
 }
