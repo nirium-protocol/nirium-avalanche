@@ -16,7 +16,7 @@ implementations. It was not written by hand and should not be edited by hand.
 ## Install
 
 ```
-npm install        # viem 2.58.7, pinned
+npm install        # viem 2.58.13, pinned
 ```
 
 Node 20 or newer.
