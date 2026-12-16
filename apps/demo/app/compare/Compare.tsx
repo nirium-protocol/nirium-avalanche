@@ -116,7 +116,9 @@ function ResultView({ r }: { r: CompareResult }) {
       {seal && (
         <p className={`note ${seal.ok ? "" : "bad"}`}>
           {seal.ok && seal.seal ? c.sealed.replace("{time}", new Date(seal.seal.timestamp * 1000).toLocaleString(lang)).replace("{by}", seal.seal.byPayer ? c.byPayer : c.byOther) : c.notSealed}{" "}
-          <a href={explorerTxUrl(sealTx, network)} target="_blank" rel="noreferrer" className="mono">{short(sealTx)} ↗</a>
+          {/^0x[0-9a-fA-F]{64}$/.test(sealTx)
+            ? <a href={explorerTxUrl(encodeURIComponent(sealTx), network)} target="_blank" rel="noreferrer" className="mono">{short(sealTx)} ↗</a>
+            : <span className="mono">{short(sealTx)}</span>}
         </p>
       )}
       <details className="all-checks">
