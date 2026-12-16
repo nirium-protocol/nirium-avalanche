@@ -1,0 +1,37 @@
+{
+  "version": "nirium-decision-v1",
+  "content_sha256": "5b9e960a1890324bf6121ad77b49bd522c564a34bf07e0a3a76fac5608dcb576",
+  "record": {
+    "decision": {
+      "outcome": "SIGNED",
+      "policyVersion": "rules-v1"
+    },
+    "intent": {
+      "amount": "10000",
+      "asset": "0x5425890298aed601595a70AB815c96711a31Bc65",
+      "attempt": "de9341a329e137e87a17dcb17cafce487a8531f6259c87f6894d545e88b7414c",
+      "contextHash": "bbae7c8a57976fe322325936fd7528c0443155956a5c1e5414c3722cb3105574",
+      "decimals": 6,
+      "from": "0x9deC1D6AD171bEb9b0cFd5AfC27895346f49637D",
+      "method": "GET",
+      "network": "eip155:43113",
+      "nonce": "0x021462c4916d8644772468ecca0ed554d9f0528946b7a0b348d0025eb926980a",
+      "payloadHash": "7c04056b55c1336e22b01255d824c8e8b64dc4cf3e0f8290b750fe5e6b55649a",
+      "resource": "http://127.0.0.1:43315/data",
+      "to": "0x241d8C05f2a33F8701B933B704d329CC88367007"
+    },
+    "labels": [
+      "selftest"
+    ],
+    "purpose": {
+      "ref": "selftest-2026-12-16-fuji-seal"
+    }
+  },
+  "agent": {
+    "alg": "eip191-secp256k1",
+    "key": "0x9deC1D6AD171bEb9b0cFd5AfC27895346f49637D",
+    "signature": "0x5381e46af406d040ea5fa07e340b624809cfda936e0ee86284ad55e147f9b9dc1b675fc76aaa3be857a033f0531067ac0c1706fc569f3d4cf14c0dde7898e41f1b",
+    "statement": "nirium-audit-v1:5b9e960a1890324bf6121ad77b49bd522c564a34bf07e0a3a76fac5608dcb576"
+  },
+  "network": "eip155:43113"
+}

@@ -75,7 +75,7 @@ To keep the content private, the document has no `record`:
 ```
 
 Anyone holding the record can later show it matches `content_sha256`; anyone else only sees that
-the payer signed something at that time.
+the payer signed something.
 
 ## What a verifier checks
 
@@ -89,7 +89,8 @@ the payer signed something at that time.
 
 There is nothing to check on-chain: the point of a refusal is that nothing reached the chain. For
 an `ALLOWED`/`SIGNED` decision, the payment receipt of the transfer that followed is the on-chain
-proof.
+proof. Two optional reads do use the chain: whether the refused nonce was ever used, and a ledger date
+for the receipt ([receipt-extensions-v1.md](receipt-extensions-v1.md), §7 and §8).
 
 ## Optional fields (receipt extensions)
 
@@ -106,4 +107,5 @@ Inside `record`, covered by `content_sha256`, checked when present
 
 That the policy was configured sensibly, that the payer's software really ran it, or that nothing
 else signed with the same key. It proves that the holder of the payer's key declared this decision,
-for this exact payment, and when it was anchored.
+for this exact payment. The signature has no date of its own: to show that the
+record existed by a given time, seal it (extensions, §7).

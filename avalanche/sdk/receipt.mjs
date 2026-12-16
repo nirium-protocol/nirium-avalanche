@@ -128,15 +128,18 @@ export async function bindReceipt(o) {
   return doc;
 }
 
-/** Verifies a receipt against the chain. Returns { ok, checks }. */
-export function verifyReceipt(doc, { requireSignature = true, requirePq = false, rpcUrl, sellerReceipt, responseBody } = {}) {
-  return verifyBinding(doc, { requireSig: requireSignature, requirePq, rpc: rpcUrl, sellerReceipt, responseBody });
+/**
+ * Verifies a receipt against the chain. Returns { ok, checks, transfer }. `sellerSigner` ("payTo" or a
+ * 0x address) also checks who signed the seller's EIP-712 receipt given in `sellerReceipt`.
+ */
+export function verifyReceipt(doc, { requireSignature = true, requirePq = false, rpcUrl, sellerReceipt, responseBody, sellerSigner } = {}) {
+  return verifyBinding(doc, { requireSig: requireSignature, requirePq, rpc: rpcUrl, sellerReceipt, responseBody, sellerSigner });
 }
 
 /**
  * Offline check of a receipt document (no RPC): format, hash, payer signature, extensions.
  * Returns { ok, scope: "document", checks }; the transfer itself is NOT checked.
  */
-export function verifyReceiptDocument(doc, { requireSignature = true, sellerReceipt, responseBody } = {}) {
-  return verifyBindingDocument(doc, { requireSig: requireSignature, sellerReceipt, responseBody });
+export function verifyReceiptDocument(doc, { requireSignature = true, sellerReceipt, responseBody, sellerSigner } = {}) {
+  return verifyBindingDocument(doc, { requireSig: requireSignature, sellerReceipt, responseBody, sellerSigner });
 }

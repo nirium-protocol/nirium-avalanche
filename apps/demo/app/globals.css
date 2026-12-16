@@ -257,3 +257,22 @@ a.sr:focus-visible { position: fixed; top: 0.5rem; left: 0.5rem; width: auto; he
 /* Back to nirium.xyz/chains, where every chain is listed: this page is one of them. */
 .allchains { display: inline-flex; align-items: center; min-height: 44px; padding: 0 0.9rem; border: 1px solid var(--line-2); border-radius: 999px; color: var(--muted); text-decoration: none; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; }
 .allchains:hover { color: var(--text); border-color: var(--accent); }
+
+/* Compare page: what was authorized next to what was paid. */
+.cmp-scroll { overflow-x: auto; margin: 1rem 0; border: 1px solid var(--line); border-radius: 1.25rem; background: var(--card); }
+.cmp { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+.cmp th, .cmp td { text-align: left; padding: 0.7rem 0.9rem; border-top: 1px solid var(--line); vertical-align: top; }
+.cmp thead th { border-top: 0; font-size: 0.66rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); }
+.cmp td.mono { overflow-wrap: anywhere; min-width: 8rem; }
+.cmp td.state { display: table-cell; white-space: nowrap; }
+.cmp tr.fail td, .cmp tr.fail th { background: var(--fail-soft); }
+.result > * { min-width: 0; }
+@media (max-width: 640px) {
+  .cmp thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .cmp, .cmp tbody, .cmp tr, .cmp th, .cmp td, .cmp td.state { display: block; }
+  .cmp tr + tr { border-top: 1px solid var(--line-2); }
+  .cmp th, .cmp td { border-top: 0; padding: 0.3rem 1rem; }
+  .cmp th { padding-top: 0.9rem; font-size: 0.95rem; }
+  .cmp td:last-child { padding-bottom: 0.9rem; }
+  .cmp td::before { content: attr(data-label); display: block; font-family: var(--font-inter), sans-serif; font-size: 0.64rem; font-weight: 900; letter-spacing: 0.12em; text-transform: uppercase; color: var(--faint); }
+}

@@ -42,6 +42,8 @@ app. Settlement is done by PayAI, an independent x402 facilitator.
 | `nirium-avalanche/verify` | The receipt verifier as a library. No Node-only code, so it runs in Node and in the browser |
 | `nirium-avalanche/pq` | Post-quantum signature on receipts: `pqKeygen`, `registerPqKey`, `attestPq` (also exported from `nirium-avalanche`) |
 | `nirium-avalanche/verify/pq` | The post-quantum checks on their own, browser-safe |
+| `nirium-avalanche/verify/seal` | `verifySeal`: the ledger date of a receipt, browser-safe |
+| `nirium-avalanche/compare` | `compareReceipts`: what the policy authorized against what was paid, browser-safe |
 
 Check a receipt from the command line:
 
@@ -49,9 +51,35 @@ Check a receipt from the command line:
 npx -p nirium-avalanche nirium-verify-evm receipt.json
 # with what you received: the seller's receipt and the response body
 npx -p nirium-avalanche nirium-verify-evm receipt.json --seller-receipt seller.json --response-body body.bin
+# the seller's EIP-712 receipt must be signed by the address that was paid
+npx -p nirium-avalanche nirium-verify-evm receipt.json --seller-receipt seller.json --seller-signer payTo
+# what the policy authorized against what was paid
+npx -p nirium-avalanche nirium-verify-evm receipt.json --decision decision.json
+# a refusal and the transaction that dates it
+npx -p nirium-avalanche nirium-verify-evm refusal.json --seal 0x...
 ```
 
 Exit code 0 means valid, 1 means a check failed, 2 means bad input.
+
+## A date for a refusal, and a dispute
+
+A refused payment leaves nothing on chain, so its receipt has no date of its own. `sealReceipt` sends one
+transaction from the payer's account to itself with the receipt's statement as the input: it shows the
+record existed by that block (not when it was first written). It costs gas and links the hash to that
+address for good.
+
+```js
+import { sealReceipt, verifySeal, compareReceipts } from "nirium-avalanche";
+
+const seal = await sealReceipt({ doc: refusal, account });        // mainnet needs allowMainnet: true
+const { ok } = await verifySeal(refusal, { tx: seal.tx });
+
+const r = await compareReceipts({ decision, payment });           // reads the transfer from the chain
+r.differences;                                                   // e.g. ["amount"], or [] when nothing changed
+```
+
+`compareReceipts` lists differences; it does not decide who is right. Without `payment` it reads from the
+token contract whether the decision's nonce was ever used.
 
 ## Post-quantum signature
 

@@ -16,3 +16,22 @@ declare module "nirium-avalanche/decision" {
   export const DECISION_VERSION: string;
   export function verifyDecision(doc: unknown, opts?: { record?: unknown }): Promise<{ ok: boolean; checks: { name: string; ok: boolean; detail?: string }[] }>;
 }
+
+declare module "nirium-avalanche/compare" {
+  type Check = { name: string; ok: boolean; detail?: string };
+  export type Comparison = {
+    ok: boolean; outcome: string; permitted: boolean; related: boolean | null; unrelated: string[];
+    rows: { field: "amount" | "payTo" | "resource"; authorized: string; receipt: string | null; onChain: string | null; same: boolean }[];
+    differences: string[]; paidDespiteRefusal: boolean; nonce: { used: boolean; block: number } | null;
+    decision: { ok: boolean; checks: Check[] }; payment: { ok: boolean; checks: Check[] } | null;
+  };
+  export function compareReceipts(o: { decision: unknown; decisionRecord?: unknown; payment?: unknown; rpc?: string }): Promise<Comparison>;
+}
+
+declare module "nirium-avalanche/verify/seal" {
+  export type SealResult = {
+    ok: boolean; checks: { name: string; ok: boolean; detail?: string }[];
+    seal: null | { tx: string; network: string; from: string; byPayer: boolean; blockNumber: number; timestamp: number; time: string };
+  };
+  export function verifySeal(doc: unknown, o: { tx: string; network?: string; rpc?: string; record?: unknown }): Promise<SealResult>;
+}

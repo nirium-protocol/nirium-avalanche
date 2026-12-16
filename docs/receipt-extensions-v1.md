@@ -92,9 +92,14 @@ Given the seller's receipt object, a verifier checks:
    `network == payment.network`, `payer == payment.from`, `resourceUrl == x402.resource` when the
    receipt names a resource, and `transaction == payment.tx` when the seller filled it in.
 
-It does **not** check the seller's signature or whether the seller's key was authorized: that needs
-the seller's key resolution (the extension's §4.5), and is the job of the x402 verifier
-(`@x402/extensions`). Results say so.
+That does **not** say who signed the seller's receipt, and results say so. For the `eip712` format a
+verifier can also check the signer, when the caller states which address it expects: `payTo` (the
+address that was paid) or one the seller publishes. The expected address is required because an EIP-712
+signature does not name its signer: recovery returns some address even for an altered receipt. The
+domain is always `{ name: "x402 receipt", version: "1", chainId: 1 }`, whatever network was paid on.
+
+Not checked here: the signature of a `jws` receipt, and how an address or key is tied to the seller's
+site (the extension's §4.5). Both are the job of the x402 verifier (`@x402/extensions`).
 
 Without the seller's receipt object, the reference is reported as present and not checked.
 
@@ -151,6 +156,39 @@ The body as the client read it, after any content coding was removed. It makes t
 "I paid for this and received these bytes". Given the body, a verifier recomputes the hash. It does
 not say the content was correct; it says what arrived.
 
+## 7. A ledger date (the seal)
+
+A receipt says what its signer declares, not when. A payment receipt is dated by its transfer's block;
+a refusal has nothing on chain. A **seal** gives any receipt a ledger date: an ordinary transaction
+whose input is exactly the UTF-8 text of the statement the receipt already signs:
+
+```
+nirium-audit-v1:<content_sha256>
+```
+
+No contract, no new field: the seal is named apart, by its transaction hash, so the receipt's bytes and
+its CID do not change. The reference producer sends 0 from the payer's account to itself.
+
+A verifier checks that the transaction is in a block of the receipt's network, that it succeeded, and
+that its whole input is that text. Then: **the record existed by that block's time.** Anyone may send
+the seal; the result says whether the payer did. It does not say when the record was first written, nor
+that it is true. The hash becomes public and tied to the sending address.
+
+## 8. Authorized against paid
+
+Given a decision receipt and a payment receipt, a reader can see what changed between what the policy
+authorized and what was paid. They belong to the same payment when network, payer, asset and nonce are
+equal: the nonce is what the payer's key authorizes once. The `attempt` id is not used for this, because
+it also covers the amount and the payTo, so a changed amount would read as another attempt.
+
+Then amount, payTo and resource are compared across three sources: the decision, the payment receipt
+and the transfer on chain (which has no resource). The result lists what differs, and whether a refused
+payment was paid anyway. With a decision alone, the token's `authorizationState(from, nonce)` says
+whether that nonce was used: `false` means no payment with it has settled up to the block that was read;
+`true` means it was used **or** cancelled by the payer.
+
+It reports differences. It does not decide who is right, and a change can be legitimate.
+
 ## Where each one goes
 
 | Field | Payment receipt | Decision receipt |
@@ -159,6 +197,7 @@ not say the content was correct; it says what arrived.
 | `code`, `evidence` | | `record.decision.code`, `record.decision.evidence` |
 | `seller` | `record.seller` | |
 | `response` | `record.response` | |
+| seal | outside the receipt: a transaction hash | outside the receipt: a transaction hash |
 
 ## Conformance vectors
 
@@ -175,6 +214,9 @@ on-chain part of a payment receipt is not in them. Any implementation can run th
 | Producing them | `bindReceipt({ sellerReceipt, responseBody })`, `sellerReceiptOf(response)`, `decisionRecord()` |
 | Refusal codes and payout proofs in the reference policy | `avalanche/policy/rules-policy.mjs` (`payToProof`), `avalanche/policy/payto-proof.mjs` |
 | Command line | `nirium-verify-evm receipt.json --seller-receipt seller.json --response-body body.bin` |
+| Who signed the seller's receipt (`eip712`) | `avalanche/verify-evm-seller.mjs`; `verifyReceipt(doc, { sellerReceipt, sellerSigner: "payTo" })`; `--seller-signer payTo` |
+| The seal | `avalanche/verify-evm-seal.mjs` (`verifySeal`), `avalanche/sdk/seal.mjs` (`sealReceipt`); `--seal <tx>` |
+| Authorized against paid | `avalanche/sdk/compare.mjs` (`compareReceipts`); `--decision decision.json`; the demo's `/compare` page |
 
 On EVM networks the attempt uses the values as both receipts write them: checksummed addresses and
 the EIP-3009 nonce in lowercase hex. A payment receipt whose `x402.resource` is `"unknown"` (the

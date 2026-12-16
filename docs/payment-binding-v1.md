@@ -40,6 +40,9 @@ compute the same hash.
 - `canonical(record)`: keys sorted recursively, no whitespace, strings as `JSON.stringify` writes
   them. Producers build `record` already in that order, so `JSON.stringify(record)` gives the same
   bytes.
+- `content_sha256` is the id of the **content**: it covers `record` only. It is not the hash of the file.
+  When the document is stored on IPFS, its CID is the id of the **whole file**, signature included: the
+  same record signed twice, or written with other spacing, has the same `content_sha256` and another CID.
 - Amounts are strings in atomic units (`"10000"` is 0.01 USDC).
 - The payer signs. Verifiers require `agent.key == record.payment.from`.
 
@@ -86,6 +89,13 @@ Since 4 Dec 2026 a receipt may carry a second signature next to `agent`:
   precompile yet.
 
 Registry: Fuji `0x3aE0F4004bb67B8f754DE1fa8EA666A1B301D5b3`, C-Chain mainnet `0xE7791Fa06FE503AacE8fa4f6FC2DFdc3922ba0a0`.
+
+### What can be checked without a network
+
+The hash, the payer's signature and the optional fields need only the document. That shows who declared
+the payment and that the record was not edited. It does **not** show that the payment happened: for that,
+a verifier must read the transfer from the chain. A result that skipped the chain must say so
+(`verifyReceiptDocument` returns `scope: "document"`).
 
 ## Optional fields (receipt extensions)
 

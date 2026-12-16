@@ -1,0 +1,40 @@
+// Compare page logic, no network: what is accepted in each field and the name of each result.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readInputs, verdictOf, shown, type Problem } from "./compare.ts";
+import { COMPARE_EXAMPLES } from "./compare-examples.ts";
+import { COMPARE_TEXT } from "./compare-text.ts";
+
+const [same, refused] = COMPARE_EXAMPLES.map((e) => e.input);
+const kind = (v: Parameters<typeof readInputs>[0]) => (readInputs(v) as { problem: Problem }).problem?.kind;
+
+test("the examples are read, and each field refuses what does not belong in it", () => {
+  for (const e of COMPARE_EXAMPLES) assert.ok("decision" in readInputs(e.input), e.key);
+  assert.equal(kind({ ...same, decision: same.payment }), "not-a-decision");
+  assert.equal(kind({ ...same, decision: "" }), "not-a-decision");
+  assert.equal(kind({ ...same, payment: same.decision }), "not-a-payment");
+  assert.equal(kind({ ...refused, seal: "0x12" }), "bad-seal");
+  const { record, ...hashOnly } = JSON.parse(refused.decision);
+  assert.equal(kind({ ...refused, decision: JSON.stringify(hashOnly) }), "hash-only");
+  assert.equal(kind({ ...refused, decision: JSON.stringify({ ...hashOnly, record, network: "eip155:1" }) }), "unknown-network");
+});
+
+test("every result has one name, and a receipt that fails its own checks is never 'nothing differs'", () => {
+  const ok = { ok: true, checks: [] }, bad = { ok: false, checks: [] };
+  const x = (o: object) => ({ ok: true, outcome: "ALLOWED", permitted: true, related: true, unrelated: [], rows: [], differences: [], paidDespiteRefusal: false, nonce: null, decision: ok, payment: ok, ...o }) as never;
+  assert.equal(verdictOf(x({})), "same");
+  assert.equal(verdictOf(x({ payment: bad })), "unverified");
+  assert.equal(verdictOf(x({ decision: bad })), "unverified");
+  assert.equal(verdictOf(x({ differences: ["amount"] })), "differs");
+  assert.equal(verdictOf(x({ related: false, unrelated: ["nonce"] })), "unrelated");
+  assert.equal(verdictOf(x({ permitted: false, paidDespiteRefusal: true })), "refusal-paid");
+  assert.equal(verdictOf(x({ related: null, payment: null, permitted: false, nonce: { used: false, block: 1 } })), "refusal-unpaid");
+  assert.equal(verdictOf(x({ related: null, payment: null, permitted: false, nonce: { used: true, block: 1 } })), "nonce-used");
+  assert.equal(verdictOf(x({ related: null, payment: null, nonce: { used: false, block: 1 } })), "no-payment");
+});
+
+test("both languages name every result; amounts read in USDC", () => {
+  assert.deepEqual(Object.keys(COMPARE_TEXT.en.verdict), Object.keys(COMPARE_TEXT.es.verdict));
+  assert.equal(shown("amount", "10000"), "0.01 USDC");
+  assert.equal(shown("payTo", "0xabc"), "0xabc");
+});
