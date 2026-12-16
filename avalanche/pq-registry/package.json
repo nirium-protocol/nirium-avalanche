@@ -9,6 +9,9 @@
   },
   "dependencies": {
     "solc": "0.8.28",
-    "viem": "2.58.7"
+    "viem": "2.58.13"
+  },
+  "overrides": {
+    "tmp": "0.2.7"
   }
 }
