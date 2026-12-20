@@ -40,7 +40,11 @@ const themeScript = `(function(){var r=document.documentElement;r.classList.add(
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        {/* eslint-disable-next-line @next/next/no-sync-scripts -- the loader has to run before the page paints */}
+        <script src="/avalanche/loader.js" />
+      </head>
       <body className={`${inter.variable} ${inconsolata.variable} ${poppins.variable}`}>
         <Prefs>{children}</Prefs>
       </body>
