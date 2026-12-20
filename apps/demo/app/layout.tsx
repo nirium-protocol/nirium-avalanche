@@ -1,11 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Inter, Inconsolata } from "next/font/google";
+import { Inter, Inconsolata, Poppins } from "next/font/google";
 import { Prefs } from "./Prefs";
 import "./globals.css";
 
-// Same typefaces as nirium.xyz: Inter for text, Inconsolata for data, hashes and addresses.
-// Inter in both styles: the display titles are 900 italic, like nirium.xyz.
-const inter = Inter({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-inter" });
+// Same typefaces as nirium.xyz: Poppins for titles, Inter for text, Inconsolata for data.
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+const poppins = Poppins({ subsets: ["latin"], weight: ["600", "700", "800"], variable: "--font-poppins" });
 const inconsolata = Inconsolata({ subsets: ["latin"], variable: "--font-inconsolata" });
 
 export const metadata: Metadata = {
@@ -33,14 +33,15 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1 };
 
-// Sets the theme before paint, from the visitor's choice or their system setting.
-const themeScript = `(function(){try{var t=localStorage.getItem('nirium-demo-theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t;}catch(e){document.documentElement.dataset.theme='dark';}})();`;
+// Sets the theme before paint. nirium.xyz serves this demo under its own domain, so the visitor's
+// choice on the site (nirium_theme) carries over; light by default, like the site.
+const themeScript = `(function(){var r=document.documentElement;r.classList.add('js');try{var t=localStorage.getItem('nirium_theme')||localStorage.getItem('nirium-demo-theme');r.dataset.theme=t==='dark'?'dark':'light';}catch(e){r.dataset.theme='light';}})();`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
-      <body className={`${inter.variable} ${inconsolata.variable}`}>
+      <body className={`${inter.variable} ${inconsolata.variable} ${poppins.variable}`}>
         <Prefs>{children}</Prefs>
       </body>
     </html>

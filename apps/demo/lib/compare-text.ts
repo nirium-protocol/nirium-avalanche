@@ -2,7 +2,7 @@
 const en = {
   badge: "For a dispute",
   titlePre: "Authorized vs.", titleEm: "paid",
-  intro: "Paste what the payer's policy decided and, if there was a payment, its receipt. This page reads the transfer from Avalanche and shows what differs. It does not decide who is right.",
+  intro: "Someone says \"I never approved that\". Paste what was approved and what was paid, and see side by side what matches and what does not. This page does not decide who is right.",
   examples: "Try it with our own test payments",
   example: {
     same: { title: "Paid as authorized", text: "The policy allowed $0.01 and $0.01 was paid to the address it allowed." },
@@ -40,12 +40,12 @@ const en = {
   sealed: "The decision already existed by {time}, sealed by {by}.", byPayer: "the payer", byOther: "another address",
   notSealed: "That transaction does not date this decision.",
   allChecks: "See every check", pass: "Pass", fail: "Fail",
-  homeTitle: "Authorized vs. paid", homeText: "Put a policy decision next to the payment it led to and see what differs, or check that a refused payment never settled.", homeLink: "Compare two receipts",
+  homeTitle: "Did you pay what was approved?", homeText: "Put the approval next to the payment and spot the difference in seconds. Or show that a blocked payment never happened.", homeLink: "Put them side by side",
 };
 const es: typeof en = {
   badge: "Para una disputa",
   titlePre: "Autorizado vs.", titleEm: "pagado",
-  intro: "Pega lo que decidió la política de quien paga y, si hubo un pago, su recibo. Esta página lee la transferencia en Avalanche y muestra qué cambia. No decide quién tiene la razón.",
+  intro: "Alguien dice \"yo nunca aprobé eso\". Pega lo que se aprobó y lo que se pagó, y mira lado a lado qué coincide y qué no. Esta página no decide quién tiene la razón.",
   examples: "Pruébalo con nuestros propios pagos de prueba",
   example: {
     same: { title: "Pagado como se autorizó", text: "La política permitió $0.01 y se pagaron $0.01 a la dirección permitida." },
@@ -83,6 +83,6 @@ const es: typeof en = {
   sealed: "La decisión ya existía el {time}. La selló {by}.", byPayer: "quien paga", byOther: "otra dirección",
   notSealed: "Esa transacción no da fecha a esta decisión.",
   allChecks: "Ver todas las comprobaciones", pass: "Pasa", fail: "Falla",
-  homeTitle: "Autorizado vs. pagado", homeText: "Pon la decisión de una política junto al pago que resultó y ve qué cambia, o comprueba que un pago rechazado nunca se hizo.", homeLink: "Comparar dos recibos",
+  homeTitle: "¿Se pagó lo que se aprobó?", homeText: "Pon la aprobación junto al pago y encuentra la diferencia en segundos. O muestra que un pago bloqueado nunca ocurrió.", homeLink: "Ponlos lado a lado",
 };
 export const COMPARE_TEXT = { en, es };
