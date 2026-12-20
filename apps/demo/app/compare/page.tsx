@@ -4,7 +4,7 @@ import { Compare } from "./Compare";
 // Its own link preview: a child openGraph replaces the layout's, so the image is listed again.
 const title = "Authorized vs. paid · Nirium on Avalanche";
 const description = "Put a policy decision next to the payment it led to and see what differs, read from Avalanche in your browser.";
-const image = "https://nirium.xyz/branding-nirium/png/social-banner-1200x630.png";
+const image = "https://nirium.xyz/og/avalanche/compare?v=4";
 export const metadata: Metadata = {
   title,
   openGraph: {
