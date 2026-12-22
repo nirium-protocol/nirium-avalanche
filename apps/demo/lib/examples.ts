@@ -19,6 +19,23 @@ export const STORIES = [
     },
   },
   {
+    cid: "QmRBv7kerLvq8vv3MYXV5TnE8HpaiyW4TbEAeGvHmbGXAL",
+    title: { en: "A payment from a Safe", es: "Un pago desde un Safe" },
+    text: {
+      en: "0.01 USDC on C-Chain mainnet from a wallet with three owners, where two must sign. Two signed the payment and this receipt; your browser asks the Safe whether it accepts them.",
+      es: "0.01 USDC en C-Chain mainnet desde una cartera con tres dueños, donde dos deben firmar. Dos firmaron el pago y este recibo; tu navegador le pregunta al Safe si las acepta.",
+    },
+  },
+  {
+    cid: "QmRBv7kerLvq8vv3MYXV5TnE8HpaiyW4TbEAeGvHmbGXAL",
+    edit: "owner",
+    title: { en: "A Safe receipt missing a signature", es: "Un recibo del Safe al que le falta una firma" },
+    text: {
+      en: "The same receipt with one of its two signatures removed in this page. One owner is not enough, so the Safe refuses it.",
+      es: "El mismo recibo sin una de sus dos firmas, quitada en esta página. Un solo dueño no basta, así que el Safe lo rechaza.",
+    },
+  },
+  {
     cid: "QmYjjSvivcKtpQAmhfx5VqSTQhi5oL1LQyFqkk5vj9erAi",
     title: { en: "A post-quantum receipt on C-Chain mainnet", es: "Un recibo post-cuántico en C-Chain mainnet" },
     text: {

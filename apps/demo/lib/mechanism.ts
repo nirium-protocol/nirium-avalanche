@@ -59,7 +59,7 @@ function pqLinks(doc: any, checks: Check[], pick: (k: LinkKey) => { ok: boolean;
   ];
 }
 
-export type Edit = "amount" | "destination" | "purpose" | "pq";
+export type Edit = "amount" | "destination" | "purpose" | "pq" | "owner";
 
 /** A copy of the receipt with one field changed after it was signed. */
 export function edit(doc: any, what: Edit): any {
@@ -75,8 +75,14 @@ export function edit(doc: any, what: Edit): any {
     sig[200] ^= 1;
     d.pq.signature = bytesToBase64(sig);
   }
+  // A contract wallet's signature is one 65-byte signature per owner: the last owner's is removed.
+  if (what === "owner" && signedByWallet(d)) d.agent.signature = d.agent.signature.slice(0, -130);
   return d;
 }
+
+/** Signed by a contract wallet with at least two owner signatures (a Safe, for example). */
+export const signedByWallet = (doc: any): boolean =>
+  doc?.agent?.alg === "eip191-eip1271" && String(doc.agent.signature).length >= 2 + 2 * 130;
 
 /**
  * A fetch that answers repeated identical RPC calls from memory, so the edits re-run the real

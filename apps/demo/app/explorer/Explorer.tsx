@@ -13,7 +13,7 @@ import { classify, classifyDoc, verifyReceipt, isChainCheck, reasonKey, FOREIGN_
 import { FUJI, CCHAIN, NETWORKS, explorerTxUrl, formatUnits, lookupTransaction, rpcFailureOf, type RpcFailure, type TxView } from "@/lib/chain.ts";
 import type { Check } from "nirium-avalanche/verify";
 import { verifyDecision } from "nirium-avalanche/decision";
-import { links, edit, cachingFetch, withFetch, type Edit } from "@/lib/mechanism.ts";
+import { links, edit, cachingFetch, withFetch, signedByWallet, type Edit } from "@/lib/mechanism.ts";
 import { Mechanism } from "./Mechanism";
 
 type Source = { cid: string; gateway: string; cidCheck: boolean | null };
@@ -212,7 +212,7 @@ function ResultView({ result, onEdit, rechecking }: { result: Result; onEdit: (e
       <p className={`verdict ${v.status}`}><Mark ok={v.status === "valid"} /> {label} <span className="net">{NETWORKS[result.network].name}</span>{result.edits.length > 0 && <span className="net edited">{t.mech.edited}</span>}</p>
       <p>{result.edits.length ? t.mech.editedLead : lead}</p>
       <Mechanism links={links(result.doc, result.tx, v.checks)} network={NETWORKS[result.network].name} purpose={result.doc.record?.purpose?.note ?? null}
-        edits={result.edits} onEdit={onEdit} rechecking={rechecking} />
+        edits={result.edits} onEdit={onEdit} rechecking={rechecking} owners={signedByWallet(result.original)} />
       <details className="all-checks">
         <summary>{t.mech.allChecks.replace("{n}", String(v.checks.length))}</summary>
         <CheckGroup title={t.groupReceipt} checks={v.checks.filter((c) => !isChainCheck(c.name))} />
