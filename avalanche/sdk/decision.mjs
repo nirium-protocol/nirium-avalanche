@@ -70,6 +70,7 @@ export async function bindDecision(policyRecord, { signer, ref, note, labels, ha
   const record = decisionRecord(policyRecord, { ref, note, labels });
   if (!record) return null;
   if (!signer || typeof signer.signMessage !== "function") throw new Error("bindDecision: signer must be the payer's viem account (signMessage)");
+  if (signer.contractWallet) throw new Error("bindDecision: nirium-decision-v1 has no signature for a contract wallet: its check is offline and only the wallet's contract can answer");
   if (!sameAddr(signer.address, record.intent.from)) throw new Error(`bindDecision: signer ${signer.address} is not the payer ${record.intent.from}`);
   const content_sha256 = contentSha256(record);
   const statement = STATEMENT_PREFIX + content_sha256;

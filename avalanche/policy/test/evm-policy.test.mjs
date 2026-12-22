@@ -78,6 +78,16 @@ for (const [name, decision, outcome] of [
   });
 }
 
+test("a signature longer than 65 bytes is released only for a contract wallet (its owners' signatures together)", async () => {
+  const two = (over) => { const s = spySigner(), one = s.signTypedData; return Object.assign(s, { signTypedData: async (td) => { const g = await one(td); return g + g.slice(2); } }, over); };
+  const safe = await pay(allowBound(), { base: two({ contractWallet: true }) });
+  assert.equal(safe.error, undefined);
+  assert.equal(safe.result.payload.signature.length, 2 + 130 * 2);
+  const eoa = await pay(allowBound(), { base: two({}) });
+  assert.equal(eoa.error?.outcome, "SIGNER_ERROR");
+  assert.equal(eoa.result, undefined);
+});
+
 test("no decision object, engine throw and timeout sign nothing", async () => {
   for (const [policy, outcome] of [
     [{ async evaluate() { return null; } }, "MALFORMED"],

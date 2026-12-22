@@ -3,6 +3,7 @@
 //   charge:  x402Serve                            (Express middleware, PayAI by default)
 //   prove:   bindReceipt, verifyReceipt           (payer-signed receipt bound to the transfer)
 //   decide:  bindDecision, verifyDecision         (payer-signed receipt of a policy decision, incl. DENY/WAIT)
+//   safe:    safeSigner                           (pay and sign receipts from a Safe)
 //   date:    sealReceipt, verifySeal              (a ledger date for a receipt, refusals included)
 //   compare: compareReceipts                      (authorized vs. paid, side by side)
 //   pq:      pqKeygen, registerPqKey, attestPq    (optional post-quantum ML-DSA-65 signature on receipts)
@@ -12,6 +13,7 @@ export { createX402Fetch, settlementOf, sellerReceiptOf } from "./pay.mjs";
 export { x402Serve } from "./serve.mjs";
 export { bindReceipt, verifyReceipt, verifyReceiptDocument } from "./receipt.mjs";
 export { attemptOf, paymentAttemptOf, DECISION_CODES, sellerReceiptPayload, canonicalize } from "../verify-evm-core.mjs";
+export { safeSigner } from "./safe.mjs";
 export { sealReceipt, verifySeal, sealInput } from "./seal.mjs";
 export { compareReceipts } from "./compare.mjs";
 export { recoverSellerSigner } from "../verify-evm-seller.mjs";

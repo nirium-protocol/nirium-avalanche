@@ -30,18 +30,20 @@
 // --no-sig skips the `agent` block entirely (used for third-party txs we did
 // not sign); the record hash and every on-chain check still run.
 //
-// Not supported yet: payers that are smart wallets (ERC-1271/6492)
-// need publicClient.verifyMessage instead of the standalone ECDSA verifyMessage.
+// Payers that are contract wallets (a Safe, for example) use alg "eip191-eip1271": the wallet itself
+// is asked, with ERC-1271 isValidSignature, at the block of the payment. Not supported: wallets that
+// are not deployed yet (ERC-6492).
 // Not supported yet: seller-signed bindings (agent.key == payment.to) once that role exists.
 //
 // Optional "pq" block (post-quantum, ML-DSA-65): see verify-evm-pq.mjs. When present it is always
 // checked; --require-pq (requirePq) also fails a receipt without one.
 //
-// No keys, no writes: only eth_chainId, eth_getTransactionReceipt and, for `pq`, one eth_call.
+// No keys, no writes: only eth_chainId, eth_getTransactionReceipt and one eth_call each for `pq`
+// and for a contract wallet's signature.
 
 import {
   createPublicClient, http, decodeEventLog, parseAbi, getAddress,
-  isAddressEqual, verifyMessage, sha256, stringToBytes,
+  isAddressEqual, verifyMessage, hashMessage, sha256, stringToBytes,
 } from "viem";
 import { avalanche, avalancheFuji } from "viem/chains";
 import { verifyPqSignature, checkPqRegistration, PQ_REGISTRY } from "./verify-evm-pq.mjs";
@@ -49,6 +51,10 @@ import { sellerSignerCheck } from "./verify-evm-seller.mjs";
 
 export const VERSION = "nirium-payment-binding-v1";
 export const STATEMENT_PREFIX = "nirium-audit-v1:";
+export const EOA_ALG = "eip191-secp256k1";
+export const CONTRACT_WALLET_ALG = "eip191-eip1271";
+const ERC1271_ABI = parseAbi(["function isValidSignature(bytes32 hash, bytes signature) view returns (bytes4)"]);
+const ERC1271_MAGIC = "0x1626ba7e";
 
 const CHAINS = {
   "eip155:43114": { chain: avalanche, usdc: "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E" },
@@ -321,18 +327,48 @@ function documentChecks(doc, { p, net }, add) {
   add("decimals == 6", p.decimals === 6, `decimals=${p.decimals}`);
 }
 
-// Payer's signature (EIP-191 by an externally owned account).
-async function agentChecks(doc, p, requireSig, add) {
+/**
+ * Asks a contract wallet whether `signature` is its signature over `statement` (ERC-1271, over the
+ * EIP-191 hash of the statement), with the state of `blockNumber`. A wallet can change its owners
+ * later: reading the payment's block keeps an old receipt valid, and keeps an owner added afterwards
+ * from signing for a payment made before. Returns { ok, detail }; never throws.
+ */
+export async function contractWalletSignature(client, { wallet, statement, signature, blockNumber }) {
+  let answer;
+  try {
+    answer = await client.readContract({
+      address: wallet, abi: ERC1271_ABI, functionName: "isValidSignature",
+      args: [hashMessage(statement), signature], blockNumber,
+    });
+  } catch (e) {
+    return { ok: false, detail: `${e.shortMessage || e.message} (block ${blockNumber})` };
+  }
+  return { ok: String(answer).toLowerCase() === ERC1271_MAGIC, detail: `the wallet answered ${answer} with its state at block ${blockNumber}` };
+}
+
+// Payer's signature: EIP-191 by an externally owned account, or by a contract wallet (ERC-1271).
+// `chain` = { client, blockNumber } when the caller reads the chain; a contract wallet's signature
+// cannot be checked without it, so it fails there instead of passing unchecked.
+async function agentChecks(doc, p, requireSig, add, chain) {
   if (!requireSig) {
     add("agent signature (skipped: --no-sig)", true, "NOT checked");
   } else if (!doc.agent?.signature || !doc.agent?.key || !doc.agent?.statement) {
     add("agent block present", false, "agent.key, agent.statement and agent.signature are required");
   } else {
     const a = doc.agent;
-    add("agent.alg == eip191-secp256k1", a.alg === "eip191-secp256k1", `alg=${a.alg}`);
+    const contract = a.alg === CONTRACT_WALLET_ALG;
+    if (contract) add(`agent.alg == ${CONTRACT_WALLET_ALG} (the payer is a contract wallet)`, true);
+    else add("agent.alg == eip191-secp256k1", a.alg === EOA_ALG, `alg=${a.alg}`);
     add("agent.statement == nirium-audit-v1:<content_sha256>", a.statement === STATEMENT_PREFIX + doc.content_sha256,
       `statement=${a.statement}`);
     add("agent.key == payment.from (payer signs)", eqAddr(a.key, p.from), `key=${a.key}`);
+    if (contract) {
+      const r = chain?.blockNumber !== undefined
+        ? await contractWalletSignature(chain.client, { wallet: a.key, statement: a.statement, signature: a.signature, blockNumber: chain.blockNumber })
+        : { ok: false, detail: chain ? "NOT checked: payment tx not found" : "NOT checked: only the wallet's contract can answer; run the full check with an RPC" };
+      add("ERC-1271 signature accepted by agent.key at the payment block", r.ok, r.detail);
+      return;
+    }
     let valid = false;
     try { valid = await verifyMessage({ address: a.key, message: a.statement, signature: a.signature }); } catch {}
     add("EIP-191 signature by agent.key over agent.statement", valid);
@@ -343,7 +379,8 @@ async function agentChecks(doc, p, requireSig, add) {
  * The offline part of verifyBinding: format, canonical form, hash, payer signature, the `pq`
  * signature itself and the receipt extensions. Nothing on-chain is read, so the result says only
  * that the document is well-formed and signed; `scope: "document"` says so. The conformance
- * vectors (vectors/) run this.
+ * vectors (vectors/) run this. A receipt signed by a contract wallet fails here: its signature can
+ * only be checked on chain (verifyBinding).
  * @param {object} doc
  * @param {object} [o] { requireSig = true, sellerReceipt, responseBody, sellerSigner }
  */
@@ -429,7 +466,7 @@ export async function verifyBinding(doc, { requireSig = true, requirePq = false,
       `found ${auths.length}: ${auths.map((e) => `${e.args.authorizer}/${e.args.nonce}`).join(" ; ") || "none"}`);
   }
 
-  await agentChecks(doc, p, requireSig, add);
+  await agentChecks(doc, p, requireSig, add, { client, blockNumber: receipt?.blockNumber });
 
   // Post-quantum signature (optional unless requirePq): same statement as `agent`, key registered
   // by the payer in NiriumPqKeyRegistry in a block before the payment.

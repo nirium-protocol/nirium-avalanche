@@ -12,7 +12,7 @@ export type Link = { key: LinkKey; receipt: string; chain: string | null; ok: bo
 /** Which verifier checks decide each link. A link passes only if all of its checks ran and passed. */
 const DECIDED_BY: Record<LinkKey, RegExp> = {
   content: /^content_sha256 |^agent\.statement /,
-  payer: /^agent\.key |^EIP-191 signature|^Transfer\.from /,
+  payer: /^agent\.key |^EIP-191 signature|^ERC-1271 signature|^Transfer\.from /,
   amount: /^Transfer\.value |^log \d+ emitted by asset/,
   destination: /^Transfer\.to /,
   reference: /^AuthorizationUsed/,
