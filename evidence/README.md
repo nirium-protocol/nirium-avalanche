@@ -233,3 +233,21 @@ node verify-evm-receipt.mjs ../evidence/2026-12-22/fuji-safe-binding.json
 ```
 
 The payment and its receipt come from `avalanche/sdk/examples/safe-selftest.mjs`.
+
+## Payment from a Safe (C-Chain mainnet, 22 Dec 2026)
+
+One payment of 0.01 USDC from a new Safe 1.4.1, two of three owners, to the team's own address, settled by
+PayAI. Team self-test, not usage. Safe
+[`0x91673A48…C96b`](https://snowtrace.io/address/0x91673A487c30F2330c429CE180012aaCfaA9C96b).
+
+| Step | Transaction | Block |
+|---|---|---|
+| The Safe is created | [`0xc02713de…7a00`](https://snowtrace.io/tx/0xc02713de44c94b1947145ac716dfbdbbdd0a2c23f5c0766fb6f062b953ad7a00) | 103772108 |
+| It receives 0.01 USDC | [`0xfd6a0ee3…3d8b`](https://snowtrace.io/tx/0xfd6a0ee32721c5f1a3adbde046780f8f4f966e43c4244dbe84ffc4dfdd323d8b) | 103772112 |
+| The Safe pays with x402 | [`0x4694f7ea…6281`](https://snowtrace.io/tx/0x4694f7ea70bfc5dfb7f71aa1bd95707d8b9203885d1d5ac255a1303ed50a6281) | 103772117 |
+
+| File | Verifier output |
+|---|---|
+| cchain-mainnet-safe-binding.json | VALID, 19 of 19 checks |
+| cchain-mainnet-safe-tampered-record.json | INVALID: the purpose was edited after signing |
+| cchain-mainnet-safe-one-owner.json | INVALID: one owner's signature, the Safe requires two |

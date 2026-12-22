@@ -2,7 +2,7 @@
 # Runs every fixture against the real June 2026 C-Chain transaction, prints each check,
 # and compares each exit code with the expected one. Exits 1 if any case is unexpected.
 # Also the post-quantum receipts of 4 Dec 2026 on Fuji and 5 Dec 2026 on C-Chain mainnet (--require-pq),
-# and the payment from a Safe of 22 Dec 2026 on Fuji.
+# and the payments from a Safe of 22 Dec 2026 on Fuji and C-Chain mainnet.
 cd "$(dirname "$0")"
 total=0; ok=0
 run() { # fixture, label, expected exit, extra flag
@@ -39,5 +39,8 @@ safe 2026-12-22/fuji-safe-binding "payment from a Safe; one of the owners that s
 safe 2026-12-22/fuji-safe-tampered-record "purpose edited after signing" 1
 safe 2026-12-22/fuji-safe-one-owner "one owner's signature, the Safe needs two" 1
 safe 2026-12-22/fuji-safe-later-owner "signed by an owner added after the payment" 1
+safe 2026-12-22/cchain-mainnet-safe-binding "C-Chain mainnet: payment from a Safe" 0
+safe 2026-12-22/cchain-mainnet-safe-tampered-record "C-Chain mainnet: purpose edited after signing" 1
+safe 2026-12-22/cchain-mainnet-safe-one-owner "C-Chain mainnet: one owner's signature, the Safe needs two" 1
 echo; echo "$ok/$total as expected"
 [ "$ok" = "$total" ]

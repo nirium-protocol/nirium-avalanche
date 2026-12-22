@@ -1,0 +1,39 @@
+{
+  "version": "nirium-payment-binding-v1",
+  "content_sha256": "023579f35b57861752376e0dace5eba10898199b3f31be24c7786a677ad2b83e",
+  "record": {
+    "labels": [
+      "selftest"
+    ],
+    "payment": {
+      "amount": "10000",
+      "asset": "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E",
+      "attempt": "a005f13cef44fb61eb0fbbded1c9b72b2a601935e686658fdcf7f3a727211d4d",
+      "decimals": 6,
+      "from": "0x91673A487c30F2330c429CE180012aaCfaA9C96b",
+      "locator": {
+        "index": 4,
+        "kind": "evm-log"
+      },
+      "network": "eip155:43114",
+      "to": "0x29d3cd4944B29972f2D54e48c6076e8911Cb1Bd5",
+      "tx": "0x4694f7ea70bfc5dfb7f71aa1bd95707d8b9203885d1d5ac255a1303ed50a6281",
+      "x402": {
+        "nonce": "0x8fa8b3b5bba07cbf366389249df09298308f15c98d91f9f3119cd3ad26301e9d",
+        "resource": "http://127.0.0.1:43123/data",
+        "scheme": "exact"
+      }
+    },
+    "purpose": {
+      "note": "Nirium selftest: payment from a Safe",
+      "ref": "selftest-2026-12-22-cchain-safe-01"
+    }
+  },
+  "agent": {
+    "alg": "eip191-eip1271",
+    "key": "0x91673A487c30F2330c429CE180012aaCfaA9C96b",
+    "signature": "0x0dfde64719b30748fa52fb044a5f8ba352da4ed0b5ff6099c4d3affa7b68e823202dfd059a5d9c38ed64accda3dd3c7ffbc4e1754bee4aba856f2525901d247b1cf835e1b8dd2c0dd5eb66a43d4756af763b85778a7db33bda991e7d229fb1e18725e72e089f7e718b6abcb43ad4c7c30055d8833a3788bc94a6bf785602ca09971c",
+    "statement": "nirium-audit-v1:023579f35b57861752376e0dace5eba10898199b3f31be24c7786a677ad2b83e"
+  },
+  "network": "eip155:43114"
+}
