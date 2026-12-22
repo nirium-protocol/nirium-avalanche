@@ -35,6 +35,7 @@ They are labeled `selftest` and are not usage. Nothing here has had an external 
 
 | Path | What it does |
 |---|---|
+| [`skills/nirium-avalanche`](skills/nirium-avalanche/SKILL.md) | Agent skill: teaches a coding agent to charge, pay within limits, and make and verify receipts |
 | [`docs/payment-binding-v1.md`](docs/payment-binding-v1.md) | The receipt format and what a verifier checks |
 | [`docs/decision-receipt-v1.md`](docs/decision-receipt-v1.md) | Decision receipts: a payer-signed record of what the pre-sign policy decided, including payments it refused (DENY, WAIT), which leave nothing on-chain |
 | [`docs/receipt-extensions-v1.md`](docs/receipt-extensions-v1.md) | Optional fields both receipts can carry: an attempt id that joins a decision with its payment, refusal codes, the seller's own receipt, a hash of what was received, and payout proofs checked before signing |
