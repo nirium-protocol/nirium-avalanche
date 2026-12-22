@@ -7,8 +7,9 @@ import { usePrefs } from "../Prefs";
 import type { Link, Edit } from "@/lib/mechanism.ts";
 import { reasonKey } from "@/lib/receipt.ts";
 
-export function Mechanism({ links, network, purpose, edits, onEdit, rechecking }: {
+export function Mechanism({ links, network, purpose, edits, onEdit, rechecking, owners }: {
   links: Link[]; network: string; purpose: string | null; edits: Edit[]; onEdit: (e: Edit | null) => void; rechecking: boolean;
+  /** The original receipt carries signatures of several owners (a Safe). */ owners: boolean;
 }) {
   const { t } = usePrefs();
   const m = t.mech;
@@ -55,7 +56,7 @@ export function Mechanism({ links, network, purpose, edits, onEdit, rechecking }
         <legend className="label">{m.editTitle}</legend>
         <p className="hint">{m.editHint}</p>
         <div className="edit-buttons">
-          {(links.some((l) => l.key === "pqsig") ? (["amount", "destination", "purpose", "pq"] as const) : (["amount", "destination", "purpose"] as const)).map((e) => (
+          {(["amount", "destination", "purpose", ...(links.some((l) => l.key === "pqsig") ? ["pq"] : []), ...(owners ? ["owner"] : [])] as Edit[]).map((e) => (
             <button key={e} type="button" className="btn ghost small-btn" aria-pressed={edits.includes(e)} disabled={rechecking} onClick={() => onEdit(e)}>{m.edit[e]}</button>
           ))}
           {edits.length > 0 && <button type="button" className="btn small-btn" disabled={rechecking} onClick={() => onEdit(null)}>{m.restore}</button>}

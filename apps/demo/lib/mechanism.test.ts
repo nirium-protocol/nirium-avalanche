@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { verifyReceipt } from "./receipt.ts";
 import { readTransaction, FUJI } from "./chain.ts";
-import { links, edit, cachingFetch, withFetch, type Edit } from "./mechanism.ts";
+import { links, edit, cachingFetch, withFetch, signedByWallet, type Edit } from "./mechanism.ts";
 
 const read = (p: string) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
 const recorded = read("../../../avalanche/fixtures/fuji-sdk-selftest-rpc.json");
@@ -42,7 +42,7 @@ test("each edit breaks exactly the links it should, with the verifier re-run fro
   const f = cachingFetch(rpc);
   await check(receipt, f);
   const before = calls;
-  const expected: Record<Exclude<Edit, "pq">, string[]> = {
+  const expected: Record<Exclude<Edit, "pq" | "owner">, string[]> = {
     amount: ["amount", "content"],        // the chain moved another amount, and the signature no longer covers it
     destination: ["content", "destination"],
     purpose: ["content"],                 // the chain never had the purpose: only the signature protects it
@@ -91,4 +91,26 @@ test("breaking the pq signature breaks only the pq signature link; receipts with
   const plain = await check(receipt, rpc);
   assert.equal(plain.links.some((l) => l.key.startsWith("pq")), false);
   assert.deepEqual(edit(receipt, "pq"), receipt);
+});
+
+// ─── A receipt signed by a Safe (Fuji, 22-dic-2026) ─────────────────────────
+test("removing one owner's signature from a Safe receipt breaks only the payer link", async () => {
+  const rec = read("../../../avalanche/fixtures/fuji-safe-selftest-rpc.json");
+  const safe = read("../../../evidence/2026-12-22/fuji-safe-binding.json");
+  const safeTx = readTransaction(rec.txReceipt, FUJI, rec.txReceipt.transactionHash, null);
+  // The recorded answer is only for the recorded call: any other signature is refused, as the Safe does.
+  const safeRpc = (async (_url: string, init: RequestInit) => {
+    const { id, method, params } = JSON.parse(String(init.body));
+    const result = method === "eth_chainId" ? rec.chainId : method === "eth_getTransactionReceipt" ? rec.txReceipt
+      : params[0].data === rec.call.data ? rec.call.result : `0x${"0".repeat(64)}`;
+    return new Response(JSON.stringify({ jsonrpc: "2.0", id, result }), { headers: { "content-type": "application/json" } });
+  }) as unknown as typeof fetch;
+  for (const [doc, status, keys] of [[safe, "valid", []], [edit(safe, "owner"), "invalid", ["payer"]]] as const) {
+    const v = await withFetch(safeRpc, () => verifyReceipt(doc));
+    assert.equal(v.status, status);
+    assert.deepEqual(broken(links(doc, safeTx, "checks" in v ? v.checks : [])), keys);
+  }
+  assert.equal(signedByWallet(safe), true);
+  assert.equal(signedByWallet(receipt), false);
+  assert.deepEqual(edit(receipt, "owner"), receipt);
 });

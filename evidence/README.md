@@ -251,3 +251,6 @@ PayAI. Team self-test, not usage. Safe
 | cchain-mainnet-safe-binding.json | VALID, 19 of 19 checks |
 | cchain-mainnet-safe-tampered-record.json | INVALID: the purpose was edited after signing |
 | cchain-mainnet-safe-one-owner.json | INVALID: one owner's signature, the Safe requires two |
+
+Anchored on the Nirium mainnet node the same day: [`QmRBv7kerLvq8vv3MYXV5TnE8HpaiyW4TbEAeGvHmbGXAL`](https://nirium.xyz/avalanche/explorer?cid=QmRBv7kerLvq8vv3MYXV5TnE8HpaiyW4TbEAeGvHmbGXAL).
+The node asks the Safe before it anchors, and refused the other two files.
