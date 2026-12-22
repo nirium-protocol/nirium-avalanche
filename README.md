@@ -93,10 +93,10 @@ const receipt = await bindReceipt({ tx: settlementOf(res).transaction, network: 
 
 | Suite | Command | Network |
 |---|---|---|
-| Verifier core, 7 tests (hash against `node:crypto`, EIP-191, the full check on recorded RPC answers, altered fields) | `cd avalanche && npm ci && npm run test:verify` | none |
-| Verifier, 10 cases against a real transaction | `cd avalanche && npm ci && bash run-tests.sh` | public C-Chain RPC |
-| Pre-sign policy, 19 tests | `cd avalanche && npm ci && npm run test:policy` | none |
-| Library, 14 tests | `cd avalanche && npm ci && npm run test:sdk` | one test reads the public Fuji RPC |
+| Verifier core and conformance vectors, 39 tests (hash against `node:crypto`, EIP-191, the full check on recorded RPC answers, altered fields) | `cd avalanche && npm ci && npm run test:verify` | none |
+| Verifier, 20 cases against real transactions | `cd avalanche && npm ci && bash run-tests.sh` | public C-Chain and Fuji RPC |
+| Pre-sign policy, 20 tests | `cd avalanche && npm ci && npm run test:policy` | none |
+| Library, 46 tests | `cd avalanche && npm ci && npm run test:sdk` | one test reads the public Fuji RPC |
 | Market, 4 tests | `cd avalanche && npm ci && cd market && npm ci && npm test` | none |
 | ERC-8004 dry run | `cd avalanche/erc8004-fuji && npm ci && node register.mjs --dry-run --from 0x... --uri ipfs://x` | public Fuji RPC, simulation only |
 

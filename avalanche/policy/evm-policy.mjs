@@ -19,6 +19,8 @@ import { getAddress, hashTypedData, isAddress, sha256, stringToBytes } from "vie
 const DEFAULT_TIMEOUT_MS = 5000;
 const HEX32 = /^0x[0-9a-fA-F]{64}$/;
 const SIG65 = /^0x[0-9a-fA-F]{130}$/;
+// A contract wallet (base.contractWallet) returns its owners' signatures together: 65 bytes or more.
+const SIG_CONTRACT = /^0x(?:[0-9a-fA-F]{2}){65,}$/;
 
 // The exact EIP-3009 type @x402/evm signs (field order matters for the EIP-712 hash).
 const TRANSFER_WITH_AUTHORIZATION = [
@@ -350,7 +352,7 @@ export function createPolicyGatedSigner(base, policy, getCall, onRefused) {
         report({ outcome: "SIGNER_ERROR", context, decision: allow, error: e?.message ?? String(e) });
         throw e;
       }
-      if (typeof signature !== "string" || !SIG65.test(signature)) {
+      if (typeof signature !== "string" || !(base.contractWallet === true ? SIG_CONTRACT : SIG65).test(signature)) {
         return refuse("SIGNER_ERROR", "signer returned no 65-byte signature", context, allow);
       }
       report({ outcome: "SIGNED", context, decision: allow });

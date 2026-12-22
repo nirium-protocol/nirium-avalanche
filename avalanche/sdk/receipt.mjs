@@ -8,7 +8,7 @@
 import { createPublicClient, http, decodeEventLog, parseAbi, isAddressEqual, getAddress } from "viem";
 import {
   contentSha256, canonicalize, sha256Hex, sha256BytesHex, verifyBinding, verifyBindingDocument, VERSION, STATEMENT_PREFIX,
-  paymentAttemptOf, sellerReceiptPayload, sellerReceiptConflicts,
+  paymentAttemptOf, sellerReceiptPayload, sellerReceiptConflicts, EOA_ALG, CONTRACT_WALLET_ALG, contractWalletSignature,
 } from "../verify-evm-core.mjs";
 import { getNetwork, USDC_DECIMALS } from "./networks.mjs";
 import { attestPq } from "./pq.mjs";
@@ -32,7 +32,9 @@ function sortKeys(v) {
  * @param {string} [o.resource] the paid URL
  * @param {string} [o.note]     short, no personal data
  * @param {string[]} [o.labels] e.g. ["selftest"]; default []
- * @param {object} [o.signer]   viem account of the payer ({ address, signMessage }); omit for an unsigned receipt
+ * @param {object} [o.signer]   viem account of the payer ({ address, signMessage }); omit for an unsigned receipt.
+ *                              For a contract wallet, safeSigner() or any { address, signMessage, contractWallet: true }
+ *                              whose signature the wallet accepts through ERC-1271
  * @param {object} [o.pqSigner] ML-DSA-65 key pair from pqKeygen(); adds a post-quantum `pq` signature (needs `signer`)
  * @param {string} [o.payer]    narrow the Transfer when the tx settled several (batch)
  * @param {string} [o.payTo]
@@ -118,7 +120,13 @@ export async function bindReceipt(o) {
   if (o.signer) {
     if (!isAddressEqual(o.signer.address, payer)) throw new Error(`signer ${o.signer.address} is not the payer ${payer}`);
     const statement = STATEMENT_PREFIX + hash;
-    doc.agent = { alg: "eip191-secp256k1", key: getAddress(o.signer.address), signature: await o.signer.signMessage({ message: statement }), statement };
+    const signature = await o.signer.signMessage({ message: statement });
+    if (o.signer.contractWallet) {
+      // Too few owners, or owners the wallet did not have at that block, would give a receipt nobody can verify.
+      const r = await contractWalletSignature(client, { wallet: payer, statement, signature, blockNumber: receipt.blockNumber });
+      if (!r.ok) throw new Error(`bindReceipt: the payer's wallet does not accept this signature: ${r.detail}`);
+    }
+    doc.agent = { alg: o.signer.contractWallet ? CONTRACT_WALLET_ALG : EOA_ALG, key: getAddress(o.signer.address), signature, statement };
   }
   if (o.pqSigner) {
     if (!o.signer) throw new Error("bindReceipt: pqSigner needs signer (the key is registered by the payer's address)");

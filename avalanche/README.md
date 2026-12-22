@@ -122,6 +122,30 @@ r.differences;                                                   // e.g. ["amoun
 `compareReceipts` lists differences; it does not decide who is right. Without `payment` it reads from the
 token contract whether the decision's nonce was ever used.
 
+## Paying from a Safe
+
+A Safe (a wallet with several owners) can pay with x402 and sign the receipt. The seller and the
+facilitator change nothing: USDC on Avalanche asks the wallet itself whether the signature is good.
+
+```js
+import { safeSigner, createX402Fetch, settlementOf, bindReceipt, verifyReceipt } from "nirium-avalanche";
+
+const signer = safeSigner({ address: "0x<the Safe>", owners: [accountA, accountB], network: "eip155:43113" });
+const pay = createX402Fetch({ signer, network: "eip155:43113", maxAmountPerPayment: "10000", policy });
+const res = await pay("https://seller.example/data");
+const receipt = await bindReceipt({ tx: settlementOf(res).transaction, network: "eip155:43113", ref: "order-42", signer });
+const { ok } = await verifyReceipt(receipt);     // asks the Safe, with its owners at the block of the payment
+```
+
+- Pass at least as many `owners` as the Safe requires. They sign off chain and pay no gas.
+- The receipt stays valid if the owners change later. An owner added after the payment cannot sign for it.
+- Checking it needs the chain: `verifyReceiptDocument` reports the signature as not checked and does not pass.
+- Checked on Fuji with Safe 1.4.1 through PayAI (a team self-test, not usage; `evidence/2026-12-22`). Safe 1.3.0 or
+  later with its default fallback handler; owners must be ordinary accounts.
+- Not supported: decision receipts signed by a Safe, and wallets that are not deployed yet. A Safe with a
+  post-quantum key in `NiriumPqKeyRegistry` is not tested.
+- Versions of this package up to 0.5.1 reject these receipts.
+
 ## Post-quantum signature
 
 A receipt can also carry an ML-DSA-65 (NIST FIPS 204) signature over the same statement the payer

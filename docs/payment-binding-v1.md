@@ -26,7 +26,7 @@ compute the same hash.
     "purpose": { "note": "<short, no personal data>", "ref": "<order reference>" }
   },
   "agent": {
-    "alg": "ed25519-solana | eip191-secp256k1",
+    "alg": "ed25519-solana | eip191-secp256k1 | eip191-eip1271",
     "key": "<payer wallet>",
     "signature": "<base64 | 0x hex>",
     "statement": "nirium-audit-v1:<content_sha256>"
@@ -65,6 +65,23 @@ EVM (`eth_getTransactionReceipt`):
    equal the receipt. The transaction's own `to` is not used: facilitators may settle in a batch.
 3. The same receipt has an `AuthorizationUsed(from, x402.nonce)` log emitted by `asset`.
 4. The record hash matches `content_sha256`, and the EIP-191 signer of `agent.statement` is `from`.
+   For a contract wallet, see the next section.
+
+## Payers that are contract wallets (`eip191-eip1271`)
+
+Since 22 Dec 2026, on Avalanche. A contract wallet, such as a Safe, has no private key, so no signature
+recovers to its address. The receipt says so in `agent.alg`, and the verifier asks the wallet:
+
+- `isValidSignature(hash, agent.signature)` (ERC-1271) on `agent.key`, where `hash` is the EIP-191 hash
+  of `agent.statement`. Only the answer `0x1626ba7e` passes.
+- The call reads the state **at the block of the payment** (the end of that block). A wallet can replace
+  its owners: a receipt signed by the owners of that moment stays valid after they leave, and an owner
+  added later cannot sign for an earlier payment. The RPC must keep the state of that block.
+- `agent.key == record.payment.from` still applies, and so do all the checks of the transfer.
+
+What it shows: the wallet that paid accepts that signature. Which people signed, and how many had to,
+is decided by the wallet's own rules. A verifier that predates this section rejects these receipts.
+Not covered: wallets that are not deployed yet (ERC-6492), and decision receipts, whose check is offline.
 
 ## Optional post-quantum signature (`pq`)
 
@@ -95,7 +112,8 @@ Registry: Fuji `0x3aE0F4004bb67B8f754DE1fa8EA666A1B301D5b3`, C-Chain mainnet `0x
 The hash, the payer's signature and the optional fields need only the document. That shows who declared
 the payment and that the record was not edited. It does **not** show that the payment happened: for that,
 a verifier must read the transfer from the chain. A result that skipped the chain must say so
-(`verifyReceiptDocument` returns `scope: "document"`).
+(`verifyReceiptDocument` returns `scope: "document"`). The signature of a contract wallet cannot be checked
+this way either: without the chain it is reported as not checked, and the receipt does not pass.
 
 ## Optional fields (receipt extensions)
 

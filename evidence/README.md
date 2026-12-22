@@ -207,3 +207,29 @@ On 2026-12-15 the `pq` signature of `2026-12-05/cchain-mainnet-pq-binding.json` 
 the ML-DSA precompile Ava Labs has proposed (draft, work branch, not live on any network); altered
 copies were rejected. Our own local test, with the script and output in
 [`2026-12-15/`](2026-12-15/README.md).
+
+## Payment from a Safe (Avalanche Fuji, 22 Dec 2026)
+
+`2026-12-22/`: a wallet with three owners, two of them required, pays 0.01 test USDC with x402 under a
+policy, and its owners sign the receipt. Then one of the two owners that signed is replaced. Team
+self-test with test tokens, not usage. Safe 1.4.1
+[`0xA38E7bb9…0941`](https://testnet.snowtrace.io/address/0xA38E7bb939E422110757C6C0a5F0458083740941), PayAI as the facilitator.
+
+| Step | Transaction | Block |
+|---|---|---|
+| The Safe pays | [`0xfb86fb4b…ee47`](https://testnet.snowtrace.io/tx/0xfb86fb4b7fa122b78fdafc5ed32cbb19b1c8e361c7937bfdcbec283b97acee47) | 63056583 |
+| One of the owners that signed is replaced | [`0x43587b94…1c02`](https://testnet.snowtrace.io/tx/0x43587b94d8950556098ec041b128a2ad1259c7d9c501a925e9b638ad0eef1c02) | 63056595 |
+
+| File | Verifier output, read after the owner was replaced |
+|---|---|
+| fuji-safe-binding.json | VALID: the Safe accepts the signature with its owners at block 63056583 |
+| fuji-safe-tampered-record.json | INVALID: the purpose was edited after signing |
+| fuji-safe-one-owner.json | INVALID: one owner's signature, the Safe requires two |
+| fuji-safe-later-owner.json | INVALID: signed with the owner added after the payment, whose signature the Safe accepts today |
+
+```bash
+cd avalanche && npm ci
+node verify-evm-receipt.mjs ../evidence/2026-12-22/fuji-safe-binding.json
+```
+
+The payment and its receipt come from `avalanche/sdk/examples/safe-selftest.mjs`.

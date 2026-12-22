@@ -3,7 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { classify, verifyReceipt, isChainCheck } from "./receipt.ts";
+import { classify, verifyReceipt, isChainCheck, reasonKey } from "./receipt.ts";
+import { links } from "./mechanism.ts";
 import { readTransaction, formatUnits, rpcFailureOf, FUJI, CCHAIN } from "./chain.ts";
 
 const read = (p: string) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
@@ -84,5 +85,24 @@ test("a decision receipt is recognized and checked by hash and payer signature",
     const edited = structuredClone(doc);
     edited.record.decision.outcome = "ALLOWED";
     assert.equal((await verifyDecision(edited)).ok, false, `${name} edited`);
+  }
+});
+
+test("a receipt signed by a Safe: VALID, the wallet's answer is a chain check and decides the payer link", async () => {
+  const safeRpc = read("../../../avalanche/fixtures/fuji-safe-selftest-rpc.json");
+  const safeReceipt = read("../../../evidence/2026-12-22/fuji-safe-binding.json");
+  const rpc = (accepts: boolean) => ({ id, method }: { id: number; method: string }) => {
+    const result = method === "eth_chainId" ? safeRpc.chainId : method === "eth_getTransactionReceipt" ? safeRpc.txReceipt
+      : accepts ? safeRpc.call.result : "0xffffffff" + "0".repeat(56);
+    return new Response(JSON.stringify({ jsonrpc: "2.0", id, result }), { headers: { "content-type": "application/json" } });
+  };
+  for (const accepts of [true, false]) {
+    const v = await withFetch(rpc(accepts), () => verifyReceipt(safeReceipt));
+    assert.equal(v.status, accepts ? "valid" : "invalid");
+    if (v.status !== "valid" && v.status !== "invalid") return;
+    const c = v.checks.find((x) => x.name.startsWith("ERC-1271 signature"))!;
+    assert.equal(isChainCheck(c.name), true);
+    assert.equal(reasonKey(c.name), "signature");
+    assert.equal(links(safeReceipt, null, v.checks).find((l) => l.key === "payer")!.ok, accepts);
   }
 });

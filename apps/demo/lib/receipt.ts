@@ -71,13 +71,13 @@ export async function verifyReceipt(doc: unknown): Promise<Verdict> {
 }
 
 /** Checks the chain answers, as opposed to checks of the receipt document on its own. */
-export const isChainCheck = (name: string) => /chainId|^tx |^log |^Transfer\.|AuthorizationUsed/.test(name);
+export const isChainCheck = (name: string) => /chainId|^tx |^log |^Transfer\.|AuthorizationUsed|^ERC-1271 /.test(name);
 
 /** Key for a plain-language reason (see i18n.ts), when a check has one. */
 export function reasonKey(name: string): string | null {
   if (name.startsWith("content_sha256")) return "hash";
   if (name.startsWith("agent.statement")) return "statement";
-  if (name.startsWith("EIP-191 signature")) return "signature";
+  if (/^(EIP-191|ERC-1271) signature/.test(name)) return "signature";
   if (name.startsWith("agent.key")) return "signer";
   if (name.startsWith("agent block")) return "unsigned";
   if (name.startsWith("Transfer.value")) return "amount";

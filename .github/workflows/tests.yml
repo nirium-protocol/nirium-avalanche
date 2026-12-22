@@ -29,7 +29,7 @@ jobs:
       - name: Receipt verifier core and conformance vectors (39 tests, no network)
         working-directory: avalanche
         run: npm run test:verify
-      - name: Pre-sign policy (19 tests, no network)
+      - name: Pre-sign policy (20 tests, no network)
         working-directory: avalanche
         run: npm run test:policy
       - name: Decision receipts v2 candidate (inventory, byte-for-byte regeneration, 46 fixtures, no network)
@@ -43,7 +43,7 @@ jobs:
       - name: Post-quantum registry (artifact.json must be the bytecode of NiriumPqKeyRegistry.sol, solc 0.8.28)
         working-directory: avalanche/pq-registry
         run: npm run check
-      - name: Library (pay, charge, receipts, decisions, pq, receipt extensions, seal and compare; 39 tests, one reads the public Fuji RPC)
+      - name: Library (pay, charge, receipts, decisions, pq, receipt extensions, seal and compare, payments from a Safe; 46 tests, one reads the public Fuji RPC)
         working-directory: avalanche
         run: npm run test:sdk
       - name: x402 market (4 tests, no network)
@@ -76,7 +76,7 @@ jobs:
         run: |
           (cd avalanche && npm ci --no-audit --no-fund)
           (cd apps/demo && npm ci --no-audit --no-fund)
-      - name: Explorer logic, the comparison, the CID path and the drawing (20 tests, no network)
+      - name: Explorer logic, the comparison, the CID path and the drawing (21 tests, no network)
         working-directory: apps/demo
         run: npm test
       - name: Build (type check and browser bundle)

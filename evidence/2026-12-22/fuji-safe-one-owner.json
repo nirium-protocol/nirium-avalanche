@@ -1,0 +1,39 @@
+{
+  "version": "nirium-payment-binding-v1",
+  "content_sha256": "a3ee09047fb7b2bda5f240568445003bdc64f754b506204ac64490a5f786522e",
+  "record": {
+    "labels": [
+      "selftest"
+    ],
+    "payment": {
+      "amount": "10000",
+      "asset": "0x5425890298aed601595a70AB815c96711a31Bc65",
+      "attempt": "197a4c57ef09e80dae527049494d19050a08c9111d65b49babce681659eafd68",
+      "decimals": 6,
+      "from": "0xA38E7bb939E422110757C6C0a5F0458083740941",
+      "locator": {
+        "index": 1,
+        "kind": "evm-log"
+      },
+      "network": "eip155:43113",
+      "to": "0x241d8C05f2a33F8701B933B704d329CC88367007",
+      "tx": "0xfb86fb4b7fa122b78fdafc5ed32cbb19b1c8e361c7937bfdcbec283b97acee47",
+      "x402": {
+        "nonce": "0x31d0fbe3b167d4c531eaef5efc46a2145c6027c227bc9b36c520f09a97120c5f",
+        "resource": "http://127.0.0.1:45459/data",
+        "scheme": "exact"
+      }
+    },
+    "purpose": {
+      "note": "Nirium selftest: payment from a Safe",
+      "ref": "selftest-2026-12-22-fuji-safe-01"
+    }
+  },
+  "agent": {
+    "alg": "eip191-eip1271",
+    "key": "0xA38E7bb939E422110757C6C0a5F0458083740941",
+    "signature": "0xef3bb3771592d23d11e0255e0a9e7ffeb29721bc0397d7dd2af020428a26be4f4ec8d4d7d2a323570b066b203d718c20442e3692c407a960678f7c41b2d5e2671b",
+    "statement": "nirium-audit-v1:a3ee09047fb7b2bda5f240568445003bdc64f754b506204ac64490a5f786522e"
+  },
+  "network": "eip155:43113"
+}
