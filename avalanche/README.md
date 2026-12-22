@@ -140,7 +140,7 @@ const { ok } = await verifyReceipt(receipt);     // asks the Safe, with its owne
 - Pass at least as many `owners` as the Safe requires. They sign off chain and pay no gas.
 - The receipt stays valid if the owners change later. An owner added after the payment cannot sign for it.
 - Checking it needs the chain: `verifyReceiptDocument` reports the signature as not checked and does not pass.
-- Checked on Fuji with Safe 1.4.1 through PayAI (a team self-test, not usage; `evidence/2026-12-22`). Safe 1.3.0 or
+- Checked on Fuji and C-Chain mainnet with Safe 1.4.1 through PayAI (team self-tests, not usage; `evidence/2026-12-22`). Safe 1.3.0 or
   later with its default fallback handler; owners must be ordinary accounts.
 - Not supported: decision receipts signed by a Safe, and wallets that are not deployed yet. A Safe with a
   post-quantum key in `NiriumPqKeyRegistry` is not tested.
