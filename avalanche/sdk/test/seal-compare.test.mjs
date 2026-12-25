@@ -295,7 +295,7 @@ test("command line: decision receipts, --seal, --decision and --seller-signer, w
     for (const [method, args] of [["eth_getTransactionReceipt", [f.pay]], ["eth_getTransactionReceipt", [f.pay, "--decision", f.allowed]], ["eth_call", [f.refusal]], ["eth_getTransactionByHash", [f.refusal, "--seal", tx]]]) {
       unanswered = method;
       r = await run(...args);
-      assert.equal(r.code, 2, r.out); assert.match(r.out, /^NOT CHECKED {2}/m); assert.match(r.out, /RESULT: NOT CHECKED\n$/); assert.doesNotMatch(r.out, /^FAIL|no transfer found/m);
+      assert.equal(r.code, 2, r.out); assert.match(r.out, /^NOT CHECKED {2}/m); assert.match(r.out, /RESULT: NOT CHECKED\n$/); assert.doesNotMatch(r.out, /(?:^FAIL|no transfer found)/m);
     }
     unanswered = "eth_getTransactionReceipt";
     r = await run(save("x.json", altered));
