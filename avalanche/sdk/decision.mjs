@@ -6,7 +6,7 @@
 
 import { getAddress, isAddressEqual, verifyMessage } from "viem";
 import {
-  canonicalize, contentSha256, STATEMENT_PREFIX, attemptOf, decisionCodeProblem, decisionExtensionChecks, DECISION_CODES,
+  canonicalize, contentSha256, STATEMENT_PREFIX, attemptOf, decisionCodeProblem, decisionExtensionChecks, DECISION_CODES, isText, formProblem,
 } from "../verify-evm-core.mjs";
 import { NETWORKS, USDC_DECIMALS } from "./networks.mjs";
 
@@ -96,8 +96,8 @@ export async function verifyDecision(doc, { record: heldRecord } = {}) {
   // is not part of this format, so a document carrying one fails instead of showing a signature that
   // nothing checked next to a passing result.
   for (const k of ["pq", "slh"]) if (k in d) check(`no ${k} field (nirium-decision-v1 does not check it)`, false, `${k} present`);
-  check("network is an EVM CAIP-2 id", EVM_NETWORK.test(String(d.network)), String(d.network));
-  check("content_sha256 is 64 hex", HEX64.test(String(d.content_sha256)));
+  check("network is an EVM CAIP-2 id", isText(d.network, EVM_NETWORK), String(d.network));
+  check("content_sha256 is 64 hex", isText(d.content_sha256, HEX64));
   const record = d.record ?? heldRecord;
   if (record) {
     let canon;
@@ -106,6 +106,11 @@ export async function verifyDecision(doc, { record: heldRecord } = {}) {
       d.record ? undefined : "record held by the verifier (hash-only document)");
     check("decision.outcome is a known outcome", DECISION_OUTCOMES.includes(record?.decision?.outcome), String(record?.decision?.outcome));
     check("record.intent.network == network", record?.intent?.network === d.network);
+    // A page shows these values, and a comparison reads them: they must say one thing only.
+    const { amount, asset, from, to, nonce, resource, decimals } = record?.intent ?? {};
+    const problem = formProblem({ amount, asset, from, to, nonce, resource })
+      ?? (sameAddr(asset, NETWORKS[d.network]?.usdc) && decimals !== USDC_DECIMALS ? `decimals must be ${USDC_DECIMALS} for USDC` : null);
+    check("record.intent is written as the format says", problem === null, problem ?? undefined);
     // Extensions (docs/receipt-extensions-v1.md): intent.attempt, decision.code, decision.evidence.
     for (const c of decisionExtensionChecks(record)) check(c.name, c.ok, c.detail || undefined);
   }

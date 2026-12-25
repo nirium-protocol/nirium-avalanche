@@ -12,7 +12,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { verifyMessage } from "viem";
 import { privateKeyToAccount, generatePrivateKey } from "viem/accounts";
-import { canonicalize, contentSha256, sha256Hex, verifyBinding, STATEMENT_PREFIX } from "../verify-evm-core.mjs";
+import { canonicalize, contentSha256, sha256Hex, verifyBinding, verifyBindingDocument, decisionCodeProblem, chainOf, STATEMENT_PREFIX } from "../verify-evm-core.mjs";
 import { computeContextHash } from "../policy/evm-policy.mjs";
 
 const read = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
@@ -106,6 +106,44 @@ test("full check offline: each altered field fails for its own reason", async ()
     assert.equal(res.ok, false, name);
     assert.deepEqual(failing(res), [...expected].sort(), name);
   }
+});
+
+test("values are read exactly as the format writes them, even when the payer signed another form", async () => {
+  const payer = privateKeyToAccount(generatePrivateKey());
+  const signed = async (mutate) => {
+    const d = clone(selftest), p = d.record.payment;
+    p.from = payer.address; mutate(p);
+    d.content_sha256 = contentSha256(d.record);
+    const statement = STATEMENT_PREFIX + d.content_sha256;
+    d.agent = { alg: d.agent.alg, key: payer.address, signature: await payer.signMessage({ message: statement }), statement };
+    d.network = p.network;
+    return d;
+  };
+  const { amount, to, tx, locator, x402 } = selftest.record.payment;
+  const asked = await verifyBindingDocument(await signed(() => {}));
+  assert.deepEqual(failing(asked), []);
+  const cases = [
+    ...[`${amount} `, ` ${amount}`, `${amount}\n`, `0${amount}`, "0x" + Number(amount).toString(16), Number(amount), [amount], true, "1e4", "-1", "+1"].map((v) => ["amount", (p) => { p.amount = v; }]),
+    ...[String(locator.index), [locator.index], true, null, -1, 1.5, 2 ** 53].map((v) => ["index", (p) => { p.locator.index = v; }]),
+    ...[to.slice(2), `${to} `, [to], { a: 1 }].map((v) => ["to", (p) => { p.to = v; }]),
+    ...[tx.slice(0, -2), tx.replace("0x", "0X"), [tx]].map((v) => ["tx", (p) => { p.tx = v; }]),
+    ...[x402.nonce.replace("0x", "0X"), [x402.nonce], 7].map((v) => ["nonce", (p) => { p.x402.nonce = v; }]),
+    ...[["https://seller.example"], 7].map((v) => ["resource", (p) => { p.x402.resource = v; }]),
+    ...["constructor", "__proto__", "toString", [selftest.network]].map((v) => ["unsupported network", (p) => { p.network = v; }]),
+  ];
+  for (const [what, mutate] of cases) {
+    const d = await signed(mutate), name = `${what} ${JSON.stringify(d.record.payment)}`;
+    const offline = await verifyBindingDocument(d);
+    assert.deepEqual(failing(offline), ["document is well-formed"], name);
+    assert.match(offline.checks[0].detail, new RegExp(what), name);
+    await assert.rejects(withRecordedRpc(() => verifyBinding(d)), new RegExp(what), name);
+  }
+  for (const n of ["constructor", "__proto__", [selftest.network]]) assert.throws(() => chainOf(n), /unsupported network/);
+});
+
+test("a decision code is one of the list, not any name an object has", () => {
+  for (const code of ["constructor", "__proto__", "toString", "hasOwnProperty", ["OTHER"], null, 1, ""]) assert.match(decisionCodeProblem("DENY", code), /unknown decision\.code/, JSON.stringify(code));
+  assert.equal(decisionCodeProblem("DENY", "OTHER"), null);
 });
 
 test("an RPC that does not answer leaves a check unchecked; a check that really failed is still a failure", async () => {

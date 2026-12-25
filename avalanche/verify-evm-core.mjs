@@ -62,11 +62,13 @@ const CHAINS = {
   "eip155:43113": { chain: avalancheFuji, usdc: "0x5425890298aed601595a70AB815c96711a31Bc65" },
 };
 
+const netOf = (network) => {
+  if (typeof network !== "string" || !Object.hasOwn(CHAINS, network)) throw new Error(`unsupported network ${network}`);
+  return CHAINS[network];
+};
 /** The viem chain of a supported CAIP-2 network; throws on any other. */
 export function chainOf(network) {
-  const net = Object.hasOwn(CHAINS, String(network)) ? CHAINS[network] : undefined;
-  if (!net) throw new Error(`unsupported network ${network}`);
-  return net.chain;
+  return netOf(network).chain;
 }
 
 const ABI = parseAbi([
@@ -123,6 +125,26 @@ export function contentSha256(record) {
 
 const eqAddr = (a, b) => { try { return isAddressEqual(a, b); } catch { return false; } };
 
+// The values a receipt is compared by, read exactly as the format writes them. BigInt("10000 "),
+// BigInt("0x2710") and Number("7") all give a number, so a value in another form would match the
+// chain while the file, and any page that shows it, say something else.
+export const isText = (v, re) => typeof v === "string" && re.test(v);
+const ADDRESS = [/^0x[0-9a-fA-F]{40}$/, "a 0x address"];
+const BYTES32 = [/^0x[0-9a-fA-F]{64}$/, "0x and 64 hex characters"];
+const FORMS = {
+  amount: [/^(0|[1-9]\d*)$/, "a whole number of base units, as text"],
+  asset: ADDRESS, from: ADDRESS, to: ADDRESS, nonce: BYTES32, tx: BYTES32,
+  resource: [/^/, "text"],
+};
+/** The first of these fields that is not written as the format says, or null. It never quotes the file. */
+export function formProblem(fields) {
+  for (const [name, value] of Object.entries(fields)) {
+    const [re, form] = FORMS[name];
+    if (!isText(value, re)) return `${name} must be ${form}`;
+  }
+  return null;
+}
+
 /**
  * Why the RPC gave no answer (an HTTP error, a timeout, a busy node, a node without the state of that
  * block), or null when it did answer: "no such transaction" and a contract's revert are answers.
@@ -176,15 +198,15 @@ const isPlain = (o) => o !== null && typeof o === "object" && !Array.isArray(o);
 /** Why a decision's code/evidence pair is malformed, or null when it is fine. Used by producer and verifier. */
 export function decisionCodeProblem(outcome, code, evidence) {
   if (code === undefined) return evidence === undefined ? null : "decision.evidence without decision.code";
-  const spec = DECISION_CODES[code];
+  const spec = typeof code === "string" && Object.hasOwn(DECISION_CODES, code) ? DECISION_CODES[code] : null;
   if (!spec) return `unknown decision.code ${JSON.stringify(code)}`;
   if (!spec.outcomes.includes(outcome)) return `decision.code ${code} does not go with outcome ${outcome}`;
   if (code !== "PAYTO_MISMATCH") return evidence === undefined ? null : `decision.evidence only goes with PAYTO_MISMATCH, not ${code}`;
   if (!isPlain(evidence)) return "PAYTO_MISMATCH needs decision.evidence";
   if (!onlyKeys(evidence, ["check", "fetchedAt", "host", "source"])) return "decision.evidence has unknown fields";
   if (evidence.check !== "x402payto1") return `decision.evidence.check must be x402payto1, got ${JSON.stringify(evidence.check)}`;
-  if (!ISO_UTC_RE.test(String(evidence.fetchedAt)) || Number.isNaN(Date.parse(evidence.fetchedAt))) return "decision.evidence.fetchedAt must be an ISO-8601 UTC time";
-  if (!HOST_RE.test(String(evidence.host))) return "decision.evidence.host must be a lowercase host name";
+  if (!isText(evidence.fetchedAt, ISO_UTC_RE) || Number.isNaN(Date.parse(evidence.fetchedAt))) return "decision.evidence.fetchedAt must be an ISO-8601 UTC time";
+  if (!isText(evidence.host, HOST_RE)) return "decision.evidence.host must be a lowercase host name";
   if (evidence.source !== "dns" && evidence.source !== "site") return "decision.evidence.source must be dns or site";
   return null;
 }
@@ -269,7 +291,7 @@ export function paymentExtensionChecks(record, { sellerReceipt, responseBody, se
 
   const s = record?.seller;
   if (s !== undefined) {
-    const shapeOk = isPlain(s) && onlyKeys(s, ["format", "sha256"]) && (s.format === "jws" || s.format === "eip712") && HEX64_RE.test(String(s.sha256));
+    const shapeOk = isPlain(s) && onlyKeys(s, ["format", "sha256"]) && (s.format === "jws" || s.format === "eip712") && isText(s.sha256, HEX64_RE);
     add("seller is { format: jws|eip712, sha256: 64 hex }", shapeOk, JSON.stringify(s));
     add("seller goes with an x402 payment", p.x402 !== undefined);
     if (shapeOk && sellerReceipt === undefined) {
@@ -291,7 +313,7 @@ export function paymentExtensionChecks(record, { sellerReceipt, responseBody, se
 
   const r = record?.response;
   if (r !== undefined) {
-    const shapeOk = isPlain(r) && onlyKeys(r, ["sha256"]) && HEX64_RE.test(String(r.sha256));
+    const shapeOk = isPlain(r) && onlyKeys(r, ["sha256"]) && isText(r.sha256, HEX64_RE);
     add("response is { sha256: 64 hex }", shapeOk, JSON.stringify(r));
     if (shapeOk && responseBody === undefined) add("response body hash (NOT checked: the body was not provided)", true, "present, not checked");
     else if (shapeOk) {
@@ -324,8 +346,11 @@ function parseBinding(doc) {
   }
   if (!p.locator || p.locator.index === undefined) throw new Error("missing record.payment.locator.index");
   if (!p.x402?.nonce) throw new Error("missing record.payment.x402.nonce");
-  const net = CHAINS[p.network];
-  if (!net) throw new Error(`unsupported network ${p.network}`);
+  const net = netOf(p.network);
+  const { nonce, resource = "unknown" } = p.x402;
+  const problem = formProblem({ amount: p.amount, asset: p.asset, from: p.from, to: p.to, tx: p.tx, nonce, resource });
+  if (problem) throw new Error(`record.payment: ${problem}`);
+  if (!Number.isSafeInteger(p.locator.index) || p.locator.index < 0) throw new Error("record.payment.locator.index must be a whole number");
   return { p, net };
 }
 
@@ -375,7 +400,7 @@ export async function contractWalletSignature(client, { wallet, statement, signa
 async function agentChecks(doc, p, requireSig, add, chain) {
   if (!requireSig) {
     add("agent signature (skipped: --no-sig)", true, "NOT checked");
-  } else if (!doc.agent?.signature || !doc.agent?.key || !doc.agent?.statement) {
+  } else if (!isStr(doc.agent?.signature) || !isStr(doc.agent?.key) || !isStr(doc.agent?.statement)) {
     add("agent block present", false, "agent.key, agent.statement and agent.signature are required");
   } else {
     const a = doc.agent;
@@ -458,7 +483,7 @@ export async function verifyBinding(doc, { requireSig = true, requirePq = false,
   if (receipt) {
     add("tx status success (1)", receipt.status === "success", `status=${receipt.status} block=${receipt.blockNumber}`);
 
-    const idx = Number(p.locator.index);
+    const idx = p.locator.index;
     const amount = BigInt(p.amount);
     const log = receipt.logs.find((l) => l.logIndex === idx);
     if (!log) {
@@ -485,7 +510,7 @@ export async function verifyBinding(doc, { requireSig = true, requirePq = false,
       .map((l) => { try { return decodeEventLog({ abi: ABI, data: l.data, topics: l.topics }); } catch { return null; } })
       .filter((e) => e?.eventName === "AuthorizationUsed");
     const match = auths.find((e) => eqAddr(e.args.authorizer, p.from)
-      && e.args.nonce.toLowerCase() === String(p.x402.nonce).toLowerCase());
+      && e.args.nonce.toLowerCase() === p.x402.nonce.toLowerCase());
     if (transfer) transfer.nonceUsed = !!match && receipt.status === "success";
     add("AuthorizationUsed(payment.from, x402.nonce) in same tx", match,
       `found ${auths.length}: ${auths.map((e) => `${e.args.authorizer}/${e.args.nonce}`).join(" ; ") || "none"}`);

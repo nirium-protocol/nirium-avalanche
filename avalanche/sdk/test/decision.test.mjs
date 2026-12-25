@@ -11,7 +11,7 @@ import {
   x402Serve, createX402Fetch, createRulesPolicy, X402PolicyError,
   bindDecision, verifyDecision, decisionRecord, collectDecisions, DECISION_VERSION,
 } from "../index.mjs";
-import { attemptOf } from "../../verify-evm-core.mjs";
+import { attemptOf, contentSha256 } from "../../verify-evm-core.mjs";
 
 const FUJI = "eip155:43113";
 const FUJI_USDC = "0x5425890298aed601595a70AB815c96711a31Bc65";
@@ -112,6 +112,29 @@ test("an edited decision, an altered signature or a key that is not the payer fa
   const badSig = structuredClone(doc); badSig.agent.signature = badSig.agent.signature.slice(0, -2) + (badSig.agent.signature.endsWith("1b") ? "1c" : "1b");
   assert.equal((await verifyDecision(badSig)).ok, false);
   await assert.rejects(bindDecision(records[0], { signer: other, ref: "x" }), /is not the payer/);
+});
+
+// The same record with one change, signed again by the payer: only the values themselves are wrong.
+async function signedAgain(record, mutate) {
+  const r = structuredClone(record); mutate(r);
+  delete r.intent.attempt;
+  const content_sha256 = contentSha256(r), statement = `nirium-audit-v1:${content_sha256}`;
+  return { version: DECISION_VERSION, content_sha256, record: r, agent: { alg: "eip191-secp256k1", key: payer.address, signature: await payer.signMessage({ message: statement }), statement }, network: FUJI };
+}
+
+test("the payment a decision describes is written one way: other forms of the same number or address fail", async () => {
+  const { records } = await attempt({ maxAmount: "5000" });
+  const { record } = await bindDecision(records[0], { signer: payer, ref: "order-forms" });
+  assert.equal((await verifyDecision(await signedAgain(record, () => {}))).ok, true);
+  const cases = [["amount", "10000 "], ["amount", "0x2710"], ["amount", 10000], ["amount", ["10000"]], ["amount", undefined], ["decimals", 0], ["decimals", "6"], ["to", [payTo]], ["to", { a: 1 }],
+    ["nonce", [record.intent.nonce]], ["nonce", "0x12"], ["resource", { a: 1 }], ["asset", "USDC"]];
+  for (const [field, value] of cases) {
+    const v = await verifyDecision(await signedAgain(record, (r) => { r.intent[field] = value; }));
+    assert.deepEqual(v.checks.filter((c) => !c.ok).map((c) => [c.name, c.detail.split(" ")[0]]), [["record.intent is written as the format says", field]], `${field} ${JSON.stringify(value)}`);
+  }
+  for (const code of ["constructor", "__proto__", ["OTHER"]]) assert.equal((await verifyDecision(await signedAgain(record, (r) => { r.decision.code = code; }))).ok, false, String(code));
+  const hashOnly = (await bindDecision(records[0], { signer: payer, ref: "order-forms", hashOnly: true })).doc;
+  assert.equal((await verifyDecision({ ...hashOnly, content_sha256: [hashOnly.content_sha256] })).ok, false);
 });
 
 test("a pq or slh field on a decision receipt fails instead of passing unchecked", async () => {
