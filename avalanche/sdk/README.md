@@ -35,7 +35,7 @@ const { ok } = await verifyReceipt(receipt);
 | `verifySeal(doc, { tx })` | Checks that transaction and returns its block and time: the record existed by then. |
 | `compareReceipts({ decision, payment })` | What the policy authorized, what the receipt says and what the chain shows, side by side, with the fields that differ. It does not decide who is right. |
 
-The receipt adds what the chain does not keep: who declared the payment and what it was for. It
+The receipt adds what the chain does not keep: which key declared the payment and what it was for. It
 does not prove delivery. Format: `../../docs/payment-binding-v1.md`.
 
 ## Tests

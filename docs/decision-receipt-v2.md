@@ -250,7 +250,7 @@ There are three different times, and none is used for another:
 
 ## Trust in the engine is the receiver's call
 
-A valid engine signature proves who signed. Whether the receiver accepts that engine is a separate
+A valid engine signature proves which key signed. Whether the receiver accepts that engine is a separate
 decision, and the receiver makes it, not the engine. The engine never signs or attests the receiver's
 list.
 
@@ -540,7 +540,7 @@ Expected status of every result (`V` verified, `F` failed, `?` unverifiable, `U`
 
 That the engine's policy is sensible, that the engine's software really ran it, when the engine
 actually ran, that the receiver's trust list was a good choice, or that nothing else signed with
-either key. It proves who signed which exact bytes, which guarantees a verifier could check, and
+either key. It proves which key signed which exact bytes, which guarantees a verifier could check, and
 which ones it could not.
 
 ## Changes in revision 2

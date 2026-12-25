@@ -25,7 +25,7 @@ metadata:
 | To prove what a payment was for, or why it was refused | `bindReceipt()` or `bindDecision()` |
 
 The chain already shows who paid whom, how much and when. The receipt adds which order it was for and
-who declared it, signed by the payer and bound to one USDC `Transfer` log.
+which key declared it, signed by the payer and bound to one USDC `Transfer` log.
 
 ## Rules for the agent
 

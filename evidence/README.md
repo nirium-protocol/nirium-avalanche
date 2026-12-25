@@ -110,8 +110,8 @@ set -a; . <fuji.env>; set +a; node avalanche/sdk/examples/decision-selftest.mjs 
 ```
 
 Both were anchored on the Nirium testnet node on 27 Nov 2026 and are the same documents as the
-files above (same `content_sha256`): DENY [`QmT8gHuXWpgrXtZLoWZBmpQk4jYACmHHBBvziP2KWZcuc9`](https://gateway.pinata.cloud/ipfs/QmT8gHuXWpgrXtZLoWZBmpQk4jYACmHHBBvziP2KWZcuc9), WAIT
-[`QmNenLMRdbuAZGEVrnPE4xVm5uqp1kjgUDKDV4qhSwcaTD`](https://gateway.pinata.cloud/ipfs/QmNenLMRdbuAZGEVrnPE4xVm5uqp1kjgUDKDV4qhSwcaTD). On 28 Nov 2026 both were checked again with the published npm
+files above (same `content_sha256`): DENY [`QmT8gHuXWpgrXtZLoWZBmpQk4jYACmHHBBvziP2KWZcuc9`](https://nirium.xyz/verify?cid=QmT8gHuXWpgrXtZLoWZBmpQk4jYACmHHBBvziP2KWZcuc9), WAIT
+[`QmNenLMRdbuAZGEVrnPE4xVm5uqp1kjgUDKDV4qhSwcaTD`](https://nirium.xyz/verify?cid=QmNenLMRdbuAZGEVrnPE4xVm5uqp1kjgUDKDV4qhSwcaTD). On 28 Nov 2026 both were checked again with the published npm
 package `nirium-avalanche@0.3.0`, the first version that exports `nirium-avalanche/decision`: `verifyDecision`
 passes 10 of 10 on each, and a copy with the outcome changed to ALLOWED, or with a different amount,
 fails.
@@ -141,7 +141,7 @@ EIP-191 one, and three altered copies that must fail. Team self-test with test t
 | fuji-pq-registered-after.json | INVALID: the registered key on a payment of 26 Nov, before the registration |
 
 Anchored on the Nirium testnet node on 5 Dec 2026 (`POST /api/audit/binding`, which accepts `pq`
-since core-private#368): [`QmPFgUCxgmHscdt9ixQieTuKJ63Wd9npC59wansBD7oek2`](https://gateway.pinata.cloud/ipfs/QmPFgUCxgmHscdt9ixQieTuKJ63Wd9npC59wansBD7oek2),
+since core-private#368): [`QmPFgUCxgmHscdt9ixQieTuKJ63Wd9npC59wansBD7oek2`](https://nirium.xyz/verify?cid=QmPFgUCxgmHscdt9ixQieTuKJ63Wd9npC59wansBD7oek2),
 byte-identical to `fuji-pq-binding.json` and VALID with `--require-pq` after download. The same
 request with one byte of the pq signature flipped was refused (400) and not anchored. Open it at
 [nirium.xyz/avalanche/explorer](https://nirium.xyz/avalanche/explorer?cid=QmPFgUCxgmHscdt9ixQieTuKJ63Wd9npC59wansBD7oek2).
@@ -173,7 +173,7 @@ self-test, not usage.
 | cchain-mainnet-pq-other-key.json | INVALID: a valid ML-DSA signature from a key the payer never registered |
 | cchain-mainnet-pq-registered-after.json | INVALID: the registered key on the first mainnet payment (26 Nov), before the registration |
 
-Anchored on the Nirium mainnet node the same day: [`QmYjjSvivcKtpQAmhfx5VqSTQhi5oL1LQyFqkk5vj9erAi`](https://gateway.pinata.cloud/ipfs/QmYjjSvivcKtpQAmhfx5VqSTQhi5oL1LQyFqkk5vj9erAi),
+Anchored on the Nirium mainnet node the same day: [`QmYjjSvivcKtpQAmhfx5VqSTQhi5oL1LQyFqkk5vj9erAi`](https://nirium.xyz/verify?cid=QmYjjSvivcKtpQAmhfx5VqSTQhi5oL1LQyFqkk5vj9erAi),
 byte-identical to `cchain-mainnet-pq-binding.json` and VALID with `--require-pq` after download; the
 copy with a flipped pq byte was refused (400). Open it at
 [nirium.xyz/avalanche/explorer](https://nirium.xyz/avalanche/explorer?cid=QmYjjSvivcKtpQAmhfx5VqSTQhi5oL1LQyFqkk5vj9erAi).
