@@ -30,7 +30,19 @@ export * from "./verify-evm-core.mjs";
 const USAGE = "usage: node verify-evm-receipt.mjs <receipt.json> [--no-sig] [--require-pq] [--rpc url] [--seller-receipt seller.json] [--seller-signer payTo|0x...] [--response-body file] [--seal tx] [--decision decision.json] [--json]";
 const VALUE_FLAGS = ["--rpc", "--seller-receipt", "--seller-signer", "--response-body", "--seal", "--decision"];
 const FLAGS = ["--no-sig", "--require-pq", "--json"];
-const bad = (message) => { console.error(message); process.exit(2); };
+
+// Anyone can write a receipt, so every line goes through here before it is printed: control characters,
+// line breaks and marks that are invisible or change the direction of the text are shown as \uXXXX. A
+// value stays on its own line and is not mistaken for a line of this program.
+const NOT_PRINTABLE = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
+const MAX_LINE = 1000;
+function printable(value, max = MAX_LINE) {
+  const text = String(value).replace(NOT_PRINTABLE, (c) => c.split("").map((u) => `\\u${u.charCodeAt(0).toString(16).padStart(4, "0")}`).join(""));
+  return text.length > max ? `${text.slice(0, max)}... (cut)` : text;
+}
+const print = (line) => console.log(printable(line));
+const bad = (message, usage = "") => { console.error(printable(message) + usage); process.exit(2); };
+const badUsage = (message) => bad(message, `\n${USAGE}`);
 
 function parseArgs(argv) {
   const o = {};
@@ -38,10 +50,10 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (VALUE_FLAGS.includes(a)) {
-      if (argv[i + 1] === undefined || argv[i + 1].startsWith("--")) bad(`${a} needs a value\n${USAGE}`);
+      if (argv[i + 1] === undefined || argv[i + 1].startsWith("--")) badUsage(`${a} needs a value`);
       o[a] = argv[++i];
     } else if (FLAGS.includes(a)) o[a] = true;
-    else if (a.startsWith("--") || file !== undefined) bad(`unexpected argument ${a}\n${USAGE}`);
+    else if (a.startsWith("--") || file !== undefined) badUsage(`unexpected argument ${a}`);
     else file = a;
   }
   if (file === undefined) bad(USAGE);
@@ -49,17 +61,18 @@ function parseArgs(argv) {
 }
 const readJson = (path, what) => { try { return JSON.parse(readFileSync(path, "utf8")); } catch (e) { return bad(`bad ${what} file: ${e.message}`); } };
 
-const printChecks = (checks) => { for (const c of checks) console.log(`${c.ok ? "PASS" : c.unchecked ? "NOT CHECKED" : "FAIL"}  ${c.name}${c.detail ? "  [" + c.detail + "]" : ""}`); };
+const printChecks = (checks) => { for (const c of checks) print(`${c.ok ? "PASS" : c.unchecked ? "NOT CHECKED" : "FAIL"}  ${c.name}${c.detail ? "  [" + c.detail + "]" : ""}`); };
 
 function printComparison(c) {
-  console.log(`\nDECISION ${c.outcome}${c.permitted ? "" : " (refused: nothing was to be signed)"}`);
+  console.log("");
+  print(`DECISION ${c.outcome}${c.permitted ? "" : " (refused: nothing was to be signed)"}`);
   if (c.related === null) {
-    console.log(c.nonce.used ? `The nonce was used or cancelled on chain (read at block ${c.nonce.block}).` : `No payment with this nonce settled up to block ${c.nonce.block}.`);
+    print(c.nonce.used ? `The nonce was used or cancelled on chain (read at block ${c.nonce.block}).` : `No payment with this nonce settled up to block ${c.nonce.block}.`);
     return;
   }
-  if (!c.related) { console.log(`These receipts are about different payments (${c.unrelated.join(", ")} differ).`); return; }
+  if (!c.related) { print(`These receipts are about different payments (${c.unrelated.join(", ")} differ).`); return; }
   for (const r of c.rows) {
-    console.log(`${r.same ? "SAME" : "DIFF"}  ${r.field}  authorized=${r.authorized}  receipt=${r.receipt ?? "(not stated)"}${r.field === "resource" ? "" : `  chain=${r.onChain ?? "(no transfer found)"}`}`);
+    print(`${r.same ? "SAME" : "DIFF"}  ${r.field}  authorized=${r.authorized}  receipt=${r.receipt ?? "(not stated)"}${r.field === "resource" ? "" : `  chain=${r.onChain ?? "(no transfer found)"}`}`);
   }
   if (c.paidDespiteRefusal) console.log("DIFF  the decision refused this payment and it settled on chain");
 }
@@ -102,7 +115,8 @@ async function main() {
   // One check that really failed is a verdict, whatever the RPC left unanswered.
   const notChecked = !res.ok && !differs && res.checks.every((c) => c.ok || c.unchecked);
 
-  if (o["--json"]) console.log(JSON.stringify(res, null, 2));
+  // The same JSON value: only how the invisible characters inside its strings are written changes.
+  if (o["--json"]) console.log(JSON.stringify(res, null, 2).split("\n").map((l) => printable(l, Infinity)).join("\n"));
   else {
     printChecks(res.checks);
     if (res.comparison && !notChecked) printComparison(res.comparison);

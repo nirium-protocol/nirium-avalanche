@@ -285,6 +285,35 @@ test("command line: decision receipts, --seal, --decision and --seller-signer, w
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test("command line: text from the file stays on its own line, with invisible characters shown as codes", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "nirium-"));
+  const save = (name, text) => { const f = join(dir, name); writeFileSync(f, text); return f; };
+  const bin = fileURLToPath(new URL("../../verify-evm-receipt.mjs", import.meta.url));
+  const run = (...args) => new Promise((done) => {
+    const c = spawn(process.execPath, [bin, ...args, "--rpc", rpc]); let out = "";
+    c.stdout.on("data", (b) => { out += b; }); c.stderr.on("data", (b) => { out += b; });
+    c.on("close", (code) => done({ code, out }));
+  });
+  const EXTRA = "\u001b[2J\u009b2A\r\nEXTRA LINE\u202e\u200b\u2028";
+  const ESCAPED = "\\u001b[2J\\u009b2A\\u000d\\u000aEXTRA LINE\\u202e\\u200b\\u2028";
+  const onOneLine = ({ out }) => { assert.doesNotMatch(out, /[\p{Cf}\p{Zl}\p{Zp}]|(?!\n)\p{Cc}/u); assert.doesNotMatch(out, /^EXTRA LINE/m); };
+  try {
+    const resource = RESOURCE + EXTRA;
+    const pay = save("p.json", JSON.stringify(await paymentDoc({ resource }))), decision = save("d.json", JSON.stringify(await decisionDoc("ALLOWED", { resource })));
+    let r = await run(pay, "--decision", decision);
+    assert.equal(r.code, 0, r.out); onOneLine(r); assert.ok(r.out.includes(`authorized=${RESOURCE}${ESCAPED}  receipt=${RESOURCE}${ESCAPED}`), r.out);
+    // --json escapes the same characters and still reads back as the same value.
+    r = await run(pay, "--decision", decision, "--json");
+    onOneLine(r); assert.equal(JSON.parse(r.out).comparison.rows[2].receipt, resource);
+    r = await run(save("v.json", JSON.stringify({ ...(await paymentDoc()), version: EXTRA + "x".repeat(5000) })));
+    assert.equal(r.code, 1); onOneLine(r); assert.ok(r.out.includes(`version=${ESCAPED}`)); assert.ok(r.out.split("\n").every((l) => l.length < 1100), "a long value does not push the rest off the screen");
+    // Neither does an error that quotes the file.
+    r = await run(save("n.json", `${EXTRA}{`)); assert.equal(r.code, 2); onOneLine(r);
+    r = await run(save("u.json", JSON.stringify({ record: { payment: { amount: "1", asset: USDC, from: USDC, to: USDC, tx: PAY_TX, locator: { index: 1 }, x402: { nonce: NONCE }, network: EXTRA } } })));
+    assert.equal(r.code, 2); onOneLine(r); assert.ok(r.out.includes(`unsupported network ${ESCAPED}`), r.out);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 const OFFICIAL = {
   "signer": "0xE377b107e698F6a90Ec3aAe4D84c7c162Bc233ba",
   "receipt": {
