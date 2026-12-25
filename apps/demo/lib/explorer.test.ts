@@ -34,6 +34,15 @@ test("classify: the network comes from the receipt, and bad input is named", () 
   assert.deepEqual(classify('{"a":1}'), { kind: "invalid", reason: "not-a-receipt" });
   assert.deepEqual(classify('{"record":{"payment":{"network":"eip155:1"}}}'), { kind: "invalid", reason: "unknown-network" });
   assert.deepEqual(classify("0x1234"), { kind: "invalid", reason: "unrecognized" });
+  // A network is one of the list, not any name an object has.
+  for (const network of ["constructor", "__proto__", "toString"]) {
+    assert.deepEqual(classify(JSON.stringify({ record: { payment: { network } } })), { kind: "invalid", reason: "unknown-network" });
+    assert.deepEqual(classify(JSON.stringify({ version: "nirium-decision-v1", network })), { kind: "invalid", reason: "unknown-network" });
+  }
+  assert.deepEqual(classify(JSON.stringify({ version: "nirium-decision-v1", network: [FUJI] })), { kind: "invalid", reason: "unknown-network" });
+  // A decision is for the network that is checked against its record, whatever else the record holds.
+  const d = classify(JSON.stringify({ version: "nirium-decision-v1", network: FUJI, record: { payment: { network: CCHAIN } } }));
+  assert.equal(d.kind === "decision" ? d.network : null, FUJI);
 });
 
 test("a real Fuji receipt is VALID with the shared verifier, checks split receipt / chain", async () => {
@@ -71,6 +80,12 @@ test("could not check comes from the RPC, never from a text the file carries", a
     : new Response(JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32000, message: "header not found" } }), { headers: { "content-type": "application/json" } });
   assert.equal((await withFetch(behind, () => verifyReceipt(receipt))).status, "incomplete");
   assert.equal((await withFetch(behind, () => verifyReceipt(forged))).status, "invalid");
+});
+
+test("a log of another contract that only looks like a Transfer does not hide the payment", () => {
+  const odd = { ...recorded.txReceipt.logs.find((l: any) => l.topics.length === 3), address: "0x" + "f4".repeat(20), logIndex: "0x1", data: "0x" };
+  const v = readTransaction({ ...recorded.txReceipt, logs: [odd, ...recorded.txReceipt.logs] }, FUJI, receipt.record.payment.tx, null);
+  assert.deepEqual(v.transfers.map((x) => x.value), ["10000"]);
 });
 
 test("what the chain alone shows: the USDC Transfer at its block logIndex, and the EIP-3009 nonce", () => {

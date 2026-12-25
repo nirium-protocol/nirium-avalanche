@@ -52,4 +52,7 @@ test("both languages name every result; amounts read in USDC", () => {
   assert.deepEqual(Object.keys(COMPARE_TEXT.en.verdict), Object.keys(COMPARE_TEXT.es.verdict));
   assert.equal(shown("amount", "10000"), "0.01 USDC");
   assert.equal(shown("payTo", "0xabc"), "0xabc");
+  // A value of another type is shown as text, never handed to the page as an object.
+  assert.equal(shown("payTo", { a: 1 }), '{"a":1}');
+  assert.equal(shown("amount", ["10000"]), '["10000"]');
 });

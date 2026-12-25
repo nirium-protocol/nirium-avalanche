@@ -5,6 +5,7 @@
 import type { Check } from "nirium-avalanche/verify";
 import { pqKeyId, base64ToBytes, bytesToBase64 } from "nirium-avalanche/verify/pq";
 import { formatUnits, type TxView } from "./chain.ts";
+import { asText } from "./receipt.ts";
 
 export type LinkKey = "content" | "payer" | "amount" | "destination" | "reference" | "where" | "pqsig" | "pqkey";
 export type Link = { key: LinkKey; receipt: string; chain: string | null; ok: boolean; failed: string | null };
@@ -13,7 +14,7 @@ export type Link = { key: LinkKey; receipt: string; chain: string | null; ok: bo
 const DECIDED_BY: Record<LinkKey, RegExp> = {
   content: /^content_sha256 |^agent\.statement /,
   payer: /^agent\.key |^EIP-191 signature|^ERC-1271 signature|^Transfer\.from /,
-  amount: /^Transfer\.value |^log \d+ emitted by asset/,
+  amount: /^Transfer\.value |^log \d+ emitted by asset|^asset is |^decimals /,
   destination: /^Transfer\.to /,
   reference: /^AuthorizationUsed/,
   where: /^network == eip155:|^tx |^log \d+ is Transfer/,
@@ -22,13 +23,16 @@ const DECIDED_BY: Record<LinkKey, RegExp> = {
   pqkey: /^pq: key registered /,
 };
 
-const short = (s: string) => (s && s.length > 16 ? `${s.slice(0, 6)}…${s.slice(-4)}` : s);
+const short = (v: unknown) => { const s = asText(v); return s.length > 16 ? `${s.slice(0, 6)}…${s.slice(-4)}` : s; };
 
 export function links(doc: any, tx: TxView | null, checks: Check[]): Link[] {
   const p = doc.record.payment;
   const x = tx?.transfers.find((t) => t.logIndex === p.locator?.index) ?? null;
-  const nonce = tx?.nonces.find((n) => n.authorizer.toLowerCase() === String(p.from).toLowerCase())?.nonce ?? null;
-  const usdc = (a: string) => `${formatUnits(a, p.decimals ?? 6)} USDC`;
+  // The payer can use several nonces in one transaction: show the one of this receipt when it is there.
+  const used = tx?.nonces.filter((n) => n.authorizer.toLowerCase() === p.from.toLowerCase()) ?? [];
+  const nonce = (used.find((n) => n.nonce === p.x402.nonce.toLowerCase()) ?? used[0])?.nonce ?? null;
+  // USDC has 6 decimals, whatever the file says; a file that says something else is shown as it is.
+  const usdc = (a: string) => `${formatUnits(a, 6)} USDC`;
   const pick = (key: LinkKey) => {
     const mine = checks.filter((c) => DECIDED_BY[key].test(c.name));
     const bad = mine.find((c) => !c.ok);
@@ -36,9 +40,9 @@ export function links(doc: any, tx: TxView | null, checks: Check[]): Link[] {
   };
   return [
     // The content link is not on chain: its right side is the hash this browser computed.
-    { key: "content", receipt: short(doc.content_sha256), chain: short(checks.find((c) => c.name.startsWith("content_sha256"))?.detail.match(/computed=(\w+)/)?.[1] ?? ""), ...pick("content") },
+    { key: "content", receipt: short(doc.content_sha256), chain: short(checks.find((c) => c.name.startsWith("content_sha256"))?.detail.match(/computed=(\w+)$/)?.[1] ?? ""), ...pick("content") },
     { key: "payer", receipt: short(doc.agent?.key ?? p.from), chain: x ? short(x.from) : null, ...pick("payer") },
-    { key: "amount", receipt: usdc(p.amount), chain: x ? usdc(x.value) : null, ...pick("amount") },
+    { key: "amount", receipt: p.decimals === 6 ? usdc(p.amount) : `${p.amount} (decimals ${short(p.decimals)})`, chain: x ? (x.usdc ? usdc(x.value) : `${x.value} (${short(x.token)})`) : null, ...pick("amount") },
     { key: "destination", receipt: short(p.to), chain: x ? short(x.to) : null, ...pick("destination") },
     { key: "reference", receipt: short(p.x402?.nonce ?? ""), chain: nonce ? short(nonce) : null, ...pick("reference") },
     { key: "where", receipt: short(p.tx), chain: tx ? `block ${tx.block}` : null, ...pick("where") },
@@ -54,7 +58,7 @@ function pqLinks(doc: any, checks: Check[], pick: (k: LinkKey) => { ok: boolean;
   const reg = checks.find((c) => c.name.startsWith("pq: key registered"))?.detail.match(/block (\d+) </)?.[1];
   const sigOk = checks.find((c) => c.name.startsWith("pq: ML-DSA-65"))?.ok;
   return [
-    { key: "pqsig", receipt: `ML-DSA-65 ${short(String(doc.pq.signature ?? ""))}`, chain: sigOk === undefined ? null : sigOk ? "FIPS 204: valid" : "FIPS 204: invalid", ...pick("pqsig") },
+    { key: "pqsig", receipt: `ML-DSA-65 ${short(doc.pq.signature)}`, chain: sigOk === undefined ? null : sigOk ? "FIPS 204: valid" : "FIPS 204: invalid", ...pick("pqsig") },
     { key: "pqkey", receipt: short(keyId), chain: reg ? `block ${reg}` : null, ...pick("pqkey") },
   ];
 }
@@ -82,7 +86,7 @@ export function edit(doc: any, what: Edit): any {
 
 /** Signed by a contract wallet with at least two owner signatures (a Safe, for example). */
 export const signedByWallet = (doc: any): boolean =>
-  doc?.agent?.alg === "eip191-eip1271" && String(doc.agent.signature).length >= 2 + 2 * 130;
+  doc?.agent?.alg === "eip191-eip1271" && asText(doc.agent.signature).length >= 2 + 2 * 130;
 
 /**
  * A fetch that answers repeated identical RPC calls from memory, so the edits re-run the real

@@ -26,6 +26,7 @@ async function check(doc: any, f: typeof fetch) {
   assert.ok(v.status === "valid" || v.status === "invalid", v.status);
   return { status: v.status, links: links(doc, tx, "checks" in v ? v.checks : []) };
 }
+const by = (r: { links: ReturnType<typeof links> }) => Object.fromEntries(r.links.map((l) => [l.key, l]));
 const broken = (ls: ReturnType<typeof links>) => ls.filter((l) => !l.ok).map((l) => l.key).sort();
 
 test("a real receipt: every link passes, and both sides show the same values", async () => {
@@ -53,6 +54,22 @@ test("each edit breaks exactly the links it should, with the verifier re-run fro
     assert.deepEqual(broken(ls), keys, what);
   }
   assert.equal(calls, before, "edits must not ask the RPC again");
+});
+
+test("a file with values of another type is drawn as text, and what it says is not shown as the chain's", async () => {
+  const odd = async (mutate: (d: any) => void) => { const d = structuredClone(receipt); mutate(d); const r = await check(d, rpc); assert.equal(r.status, "invalid"); for (const l of r.links) assert.equal(typeof l.receipt, "string", l.key); return Object.fromEntries(r.links.map((l) => [l.key, l])); };
+  for (const decimals of [0, 1e9, -1, 6.5, "6", null, { a: 1 }]) {
+    const { amount } = await odd((d) => { d.record.payment.decimals = decimals; });
+    assert.deepEqual([amount.chain, amount.ok, amount.failed], ["0.01 USDC", false, "decimals == 6"], JSON.stringify(decimals));
+  }
+  await odd((d) => { d.agent.key = { a: 1 }; });
+  await odd((d) => { d.content_sha256 = ["x"]; });
+  const real = by(await check(receipt, rpc)).content.chain;
+  assert.equal((await odd((d) => { d.content_sha256 = "x computed=0123456789abcdef0123"; })).content.chain, real);
+  // Two nonces of the payer in one transaction: the one of this receipt is shown next to it.
+  const two = { ...tx, nonces: [{ ...tx.nonces[0], nonce: "0x" + "11".repeat(32) }, ...tx.nonces] };
+  const { reference } = Object.fromEntries(links(receipt, two, []).map((l) => [l.key, l]));
+  assert.equal(reference.chain, reference.receipt);
 });
 
 // ─── A receipt with a post-quantum signature (Fuji, 4-dic-2026) ──────────────

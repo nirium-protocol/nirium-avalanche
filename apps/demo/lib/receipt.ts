@@ -38,16 +38,21 @@ export function readDoc(text: string): Input {
   return jsonAmbiguity(text) ? { kind: "invalid", reason: "ambiguous" } : classifyDoc(doc);
 }
 
+/** Any value of the file as text to show: a field that should be text can hold a list or an object. */
+export const asText = (v: unknown): string => (typeof v === "string" ? v : v === undefined || v === null ? "" : JSON.stringify(v));
+
 /** A parsed document: a receipt for this page's networks, one for another network, or neither. */
 export function classifyDoc(doc: any): Input {
-  const network = doc?.record?.payment?.network ?? doc?.network;
+  const isDecision = doc?.version === "nirium-decision-v1";
+  const network = isDecision ? doc.network : doc?.record?.payment?.network ?? doc?.network;
+  const known = typeof network === "string" && Object.hasOwn(NETWORKS, network);
   if (typeof network === "string" && network.startsWith("stellar:")) return { kind: "foreign", family: "stellar" };
   if (typeof network === "string" && network.startsWith("solana:")) return { kind: "foreign", family: "svm" };
   // A decision receipt (what the payer's pre-sign policy decided, refusals included) has no
   // transfer to bind to: it is checked by its hash and the payer's signature.
-  if (doc?.version === "nirium-decision-v1") return NETWORKS[network] ? { kind: "decision", doc, network } : { kind: "invalid", reason: "unknown-network" };
+  if (isDecision) return known ? { kind: "decision", doc, network } : { kind: "invalid", reason: "unknown-network" };
   if (typeof doc?.record?.payment?.network !== "string") return { kind: "invalid", reason: "not-a-receipt" };
-  if (!NETWORKS[network]) return { kind: "invalid", reason: "unknown-network" };
+  if (!known) return { kind: "invalid", reason: "unknown-network" };
   return { kind: "receipt", doc, network };
 }
 
@@ -90,7 +95,8 @@ export function reasonKey(name: string): string | null {
   if (/^(EIP-191|ERC-1271) signature/.test(name)) return "signature";
   if (name.startsWith("agent.key")) return "signer";
   if (name.startsWith("agent block")) return "unsigned";
-  if (name.startsWith("Transfer.value")) return "amount";
+  if (name.startsWith("Transfer.value") || name.startsWith("decimals")) return "amount";
+  if (name.startsWith("asset is")) return "token";
   if (name.startsWith("Transfer.to")) return "destination";
   if (name.startsWith("Transfer.from")) return "authority";
   if (name.startsWith("AuthorizationUsed")) return "nonce";

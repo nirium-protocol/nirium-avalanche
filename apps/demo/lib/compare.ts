@@ -2,7 +2,7 @@
 // Nothing leaves the browser except the read-only RPC calls to the receipts' own network.
 import { compareReceipts, type Comparison } from "nirium-avalanche/compare";
 import { verifySeal, type SealResult } from "nirium-avalanche/verify/seal";
-import { classify, unanswered } from "./receipt.ts";
+import { classify, asText, unanswered } from "./receipt.ts";
 import { HASH_RE, formatUnits, rpcFailureOf, type RpcFailure } from "./chain.ts";
 
 export type CompareInput = { decision: string; payment: string; seal: string };
@@ -63,4 +63,4 @@ export async function runCompare(p: Parsed): Promise<CompareResult | { problem: 
 }
 
 /** USDC units for the amount; anything else as it is. */
-export const shown = (field: string, value: string) => (field === "amount" && /^\d+$/.test(value) ? `${formatUnits(value, 6)} USDC` : value);
+export const shown = (field: string, value: unknown) => (field === "amount" && /^\d+$/.test(asText(value)) ? `${formatUnits(asText(value), 6)} USDC` : asText(value));
