@@ -142,7 +142,7 @@ contract wallet, which needs an on-chain ERC-1271 call this check does not make)
 
 Limits of this version: the exact host only (no parent domains, no Public Suffix List, so a proof
 published only on a parent domain reads `absent`), no history (`hold` is not applied, so `held` is
-never reported). The check is off unless the payer turns it on. Checked on 16-dec-2026 against the 24 cases of the
+never reported). The check is off unless the payer turns it on. Checked on 16 Dec 2026 against the 24 cases of the
 draft's own vectors (`docs/payout-proof-vectors.json` 1.1.0 in benmcalillycreative/x402-trust-board):
 the same outcome, level and forwarded-list status in all of them. That file is not copied here.
 

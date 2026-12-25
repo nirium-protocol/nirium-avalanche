@@ -1,7 +1,7 @@
 # nirium-avalanche
 
 Nirium on Avalanche C-Chain and Fuji: pay and charge with x402, refuse payments before they are
-signed, and prove what a payment was for.
+signed, and keep a payer-signed record of what each payment was for.
 
 ```js
 import { x402Serve, createX402Fetch, settlementOf, bindReceipt, verifyReceipt, createRulesPolicy } from "nirium-avalanche";
@@ -16,7 +16,7 @@ const pay = createX402Fetch({
 });
 const res = await pay("https://seller.example/data");
 
-// Prove what it was for: a payer-signed receipt bound to the exact USDC transfer
+// Record what it was for: a payer-signed receipt bound to the exact USDC transfer
 const receipt = await bindReceipt({ tx: settlementOf(res).transaction, network: "eip155:43113", ref: "order-42", signer: account });
 const { ok } = await verifyReceipt(receipt);
 ```

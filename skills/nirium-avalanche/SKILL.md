@@ -5,9 +5,9 @@ description: >-
   signed, and keep a payer-signed receipt of what each payment was for, bound to
   the exact transfer, with the nirium-avalanche npm package. Use when the user
   wants to charge AI agents or apps per API call on Avalanche, give an agent a
-  spending limit or an allowlist that is checked before signing, prove what a
-  USDC payment was for, record a payment that was refused, or verify a Nirium
-  receipt from Avalanche.
+  spending limit or an allowlist that is checked before signing, keep a signed
+  record of what a USDC payment was for, record a payment that was refused, or
+  verify a Nirium receipt from Avalanche.
 license: Apache-2.0
 metadata:
   homepage: https://nirium.xyz
@@ -22,7 +22,7 @@ metadata:
 |---|---|
 | To charge for an API, per request | `x402Serve()` on their own server |
 | An agent that pays, within limits | `createX402Fetch()` with a policy |
-| To prove what a payment was for, or why it was refused | `bindReceipt()` or `bindDecision()` |
+| A signed record of what a payment was for, or why it was refused | `bindReceipt()` or `bindDecision()` |
 
 The chain already shows who paid whom, how much and when. The receipt adds which order it was for and
 which key declared it, signed by the payer and bound to one USDC `Transfer` log.

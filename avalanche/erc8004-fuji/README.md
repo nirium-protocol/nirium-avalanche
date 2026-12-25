@@ -10,7 +10,7 @@ Four scripts that point an ERC-8004 validation request at a Nirium receipt on Av
 
 The C-Chain addresses (`0x8004A169...`, `0x8004Cc84...`) have no code on Fuji. Do not mix them.
 
-`abi.mjs` was generated on 26-nov-2026 from Routescan's `getabi` API for those two verified
+`abi.mjs` was generated on 26 Nov 2026 from Routescan's `getabi` API for those two verified
 implementations. It was not written by hand and should not be edited by hand.
 
 ## Install
@@ -80,7 +80,7 @@ key in the environment.
 - `getValidationStatus` reverts with "unknown" when the request does not exist, and does not expose
   `hasResponse`.
 
-## Tested on 26-nov-2026 against Fuji (no keys, nothing sent)
+## Tested on 26 Nov 2026 against Fuji (no keys, nothing sent)
 
 - read-validation on a real third-party request (agentId 301): status, request event and response
   event read through Routescan and through RPC, with the same results.
