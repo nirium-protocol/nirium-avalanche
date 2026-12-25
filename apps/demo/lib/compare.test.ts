@@ -31,6 +31,9 @@ test("every result has one name, and a receipt that fails its own checks is neve
   assert.equal(verdictOf(x({ related: null, payment: null, permitted: false, nonce: { used: false, block: 1 } })), "refusal-unpaid");
   assert.equal(verdictOf(x({ related: null, payment: null, permitted: false, nonce: { used: true, block: 1 } })), "nonce-used");
   assert.equal(verdictOf(x({ related: null, payment: null, nonce: { used: false, block: 1 } })), "no-payment");
+  // No nonce was read: that is never "refused, and not paid".
+  assert.equal(verdictOf(x({ related: null, payment: null, permitted: false, nonce: null })), "not-checked");
+  assert.equal(verdictOf(x({ related: null, payment: null, nonce: null })), "not-checked");
 });
 
 test("a payment the RPC could not read is reported as that, not as a receipt that does not check out", async () => {

@@ -300,7 +300,7 @@ function DecisionResult({ result }: { result: Extract<Result, { kind: "decision"
         <dt>{t.decision.outcome}</dt><dd>{outcome}</dd>
         {r.decision?.reason && <><dt>{t.decision.reason}</dt><dd>{r.decision.reason}</dd></>}
         {r.decision?.policyVersion && <><dt>{t.decision.policy}</dt><dd>{r.decision.policyVersion}</dd></>}
-        <dt>{t.decision.amount}</dt><dd>{formatUnits(String(i.amount ?? ""), typeof i.decimals === "number" ? i.decimals : null)} USDC</dd>
+        <dt>{t.decision.amount}</dt><dd>{String(i.asset).toLowerCase() === NETWORKS[result.network].usdc ? `${formatUnits(String(i.amount ?? ""), 6)} USDC` : `${i.amount} (${t.rawUnits}, ${short(String(i.asset))})`}</dd>
         <dt>{t.decision.to}</dt><dd title={i.to}>{short(String(i.to ?? ""))}</dd>
         <dt>{t.decision.from}</dt><dd title={i.from}>{short(String(i.from ?? ""))}</dd>
         <dt>{t.decision.resource}</dt><dd>{String(i.resource ?? "")}</dd>

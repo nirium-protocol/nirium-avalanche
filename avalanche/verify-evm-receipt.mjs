@@ -16,7 +16,7 @@
 // Every check lives in the modules verifyReceipt() and the browser run. This file only reads the
 // files, prints the checks and sets the exit code:
 // 0 = every check passed and nothing differs, 1 = something failed or differs, 2 = bad input, or
-// NOT CHECKED: nothing failed, but the RPC gave no answer to at least one check.
+// NOT CHECKED: nothing failed, but at least one check got no answer.
 
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -67,7 +67,7 @@ function printComparison(c) {
   console.log("");
   print(`DECISION ${c.outcome}${c.permitted ? "" : " (refused: nothing was to be signed)"}`);
   if (c.related === null) {
-    print(c.nonce.used ? `The nonce was used or cancelled on chain (read at block ${c.nonce.block}).` : `No payment with this nonce settled up to block ${c.nonce.block}.`);
+    if (c.nonce) print(c.nonce.used ? `The nonce was used or cancelled on chain (read at block ${c.nonce.block}).` : `No payment with this nonce settled up to block ${c.nonce.block}.`);
     return;
   }
   if (!c.related) { print(`These receipts are about different payments (${c.unrelated.join(", ")} differ).`); return; }
@@ -98,7 +98,11 @@ async function main() {
     if (isDecision) {
       take(await verifyDecision(doc));
       // A hash-only decision names no nonce: there is nothing to look up.
-      if (doc.record) { res.comparison = await compareReceipts({ decision: doc, rpc }); differs = !res.comparison.ok; }
+      if (doc.record) {
+        const c = res.comparison = await compareReceipts({ decision: doc, rpc });
+        if (c.nonce) differs = !c.ok;
+        else take({ ok: false, checks: [{ name: "the nonce was looked up in the USDC contract", ok: false, detail: "NOT checked: the decision names another token", unchecked: true }] });
+      }
     } else take(await verifyBinding(doc, opts));
     if (decision) {
       res.comparison = await compareReceipts({ decision, payment: doc, rpc });
@@ -112,7 +116,7 @@ async function main() {
     take({ ok: false, checks: [{ name: "the RPC answered", ok: false, detail: why, unchecked: true }] });
   }
   res.ok &&= !differs;
-  // One check that really failed is a verdict, whatever the RPC left unanswered.
+  // One check that really failed is a verdict, whatever was left unanswered.
   const notChecked = !res.ok && !differs && res.checks.every((c) => c.ok || c.unchecked);
 
   // The same JSON value: only how the invisible characters inside its strings are written changes.

@@ -87,7 +87,7 @@ function ResultView({ r }: { r: CompareResult }) {
   const { lang } = usePrefs();
   const c = COMPARE_TEXT[lang];
   const { comparison: x, seal, network, sealTx } = r;
-  const tone = { same: "valid", "refusal-unpaid": "valid", "no-payment": "valid", differs: "invalid", "refusal-paid": "invalid", "nonce-used": "incomplete", unrelated: "incomplete", unverified: "invalid" }[r.verdict];
+  const tone = { same: "valid", "refusal-unpaid": "valid", "no-payment": "valid", differs: "invalid", "refusal-paid": "invalid", "nonce-used": "incomplete", unrelated: "incomplete", "not-checked": "incomplete", unverified: "invalid" }[r.verdict];
   return (
     <div>
       <p className={`verdict ${tone}`}>{c.verdict[r.verdict].title} <span className="net">{NETWORKS[network].name}</span><span className="net">{x.outcome}</span></p>

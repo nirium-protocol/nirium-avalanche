@@ -11,7 +11,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { encodeEventTopics, encodeAbiParameters, parseAbi, parseTransaction, keccak256, numberToHex, getAddress, recoverTransactionAddress, stringToHex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
-import { bindReceipt, bindDecision, sealReceipt, verifySeal, compareReceipts, verifyReceipt, recoverSellerSigner, NETWORKS } from "../index.mjs";
+import { bindReceipt, bindDecision, sealReceipt, verifySeal, compareReceipts, verifyReceipt, recoverSellerSigner, attemptOf, NETWORKS } from "../index.mjs";
+import { contentSha256 } from "../../verify-evm-core.mjs";
 
 const NETWORK = Object.keys(NETWORKS).find((n) => !NETWORKS[n].mainnet);
 const MAINNET = Object.keys(NETWORKS).find((n) => NETWORKS[n].mainnet);
@@ -32,7 +33,7 @@ const RESOURCE = "https://seller.example/v1/report";
 const ZERO32 = "0x" + "11".repeat(32);
 
 const sent = new Map(); // hash -> { tx, status }
-let nextStatus = "0x1", chainIdHex = numberToHex(CHAIN_ID), server, rpc;
+let nextStatus = "0x1", chainIdHex = numberToHex(CHAIN_ID), calls = 0, server, rpc;
 let unanswered = null; // a method this node answers with an error of its own
 const receiptOf = (hash, from, to, status, logs = []) => ({
   transactionHash: hash, transactionIndex: "0x0", blockHash: ZERO32, blockNumber: "0x10", from, to, cumulativeGasUsed: "0x1", gasUsed: "0x1",
@@ -45,6 +46,7 @@ const paid = receiptOf(PAY_TX, other.address, USDC, "0x1", [
 ]);
 
 async function answer(method, params) {
+  calls++;
   if (method === unanswered) throw new Error("header not found");
   switch (method) {
     case "eth_chainId": return chainIdHex;
@@ -244,6 +246,24 @@ test("compareReceipts: a refusal alone is checked against the payer's nonce on c
   assert.equal((await compareReceipts({ decision: hashOnly, decisionRecord: full.record, rpc })).ok, true);
 });
 
+// A refusal signed by the payer that names another token. The library writes only USDC ones, so it is built here.
+async function refusalOf(asset, nonce) {
+  const { record } = await decisionDoc("DENY", { nonce });
+  record.intent.asset = asset; record.intent.attempt = attemptOf(record.intent);
+  const content_sha256 = contentSha256(record), statement = `nirium-audit-v1:${content_sha256}`;
+  return { version: "nirium-decision-v1", content_sha256, record, agent: { alg: "eip191-secp256k1", key: payer.address, signature: await payer.signMessage({ message: statement }), statement }, network: NETWORK };
+}
+
+test("compareReceipts: a refusal that names another token cannot be checked, and that contract is not asked", async () => {
+  // The node of this test answers "not used" for UNUSED, whatever contract is asked.
+  assert.equal((await compareReceipts({ decision: await refusalOf(USDC.toLowerCase(), UNUSED), rpc })).ok, true);
+  const before = calls;
+  const c = await compareReceipts({ decision: await refusalOf(getAddress("0x" + "f4".repeat(20)), UNUSED), rpc });
+  assert.equal(c.decision.ok, true, failing(c.decision).join());
+  assert.deepEqual([c.ok, c.permitted, c.related, c.nonce], [false, false, null, null]);
+  assert.equal(calls, before);
+});
+
 test("command line: decision receipts, --seal, --decision and --seller-signer, with their exit codes", async () => {
   const dir = mkdtempSync(join(tmpdir(), "nirium-"));
   const save = (name, o) => { const f = join(dir, name); writeFileSync(f, JSON.stringify(o)); return f; };
@@ -268,6 +288,8 @@ test("command line: decision receipts, --seal, --decision and --seller-signer, w
     assert.equal(r.code, 1);
     r = await run(f.pay, "--seal", tx);
     assert.equal(r.code, 1);
+    r = await run(save("t.json", await refusalOf(other.address, UNUSED)));
+    assert.equal(r.code, 2, r.out); assert.match(r.out, /^NOT CHECKED {2}the nonce/m); assert.match(r.out, /RESULT: NOT CHECKED\n$/); assert.doesNotMatch(r.out, /No payment|refused/);
     // An RPC that does not answer is NOT CHECKED (2), unless something else really failed (1).
     const altered = { ...(await paymentDoc()), content_sha256: "0".repeat(64) };
     for (const [method, args] of [["eth_getTransactionReceipt", [f.pay]], ["eth_getTransactionReceipt", [f.pay, "--decision", f.allowed]], ["eth_call", [f.refusal]], ["eth_getTransactionByHash", [f.refusal, "--seal", tx]]]) {

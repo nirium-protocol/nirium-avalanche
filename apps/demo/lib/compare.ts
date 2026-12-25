@@ -10,7 +10,7 @@ export type Problem =
   | { kind: "not-a-decision" | "hash-only" | "not-a-payment" | "bad-seal" | "unknown-network" }
   | { kind: "rpc"; failure: RpcFailure }
   | { kind: "bad-input"; message: string };
-export type VerdictKey = "unverified" | "unrelated" | "refusal-paid" | "differs" | "same" | "nonce-used" | "refusal-unpaid" | "no-payment";
+export type VerdictKey = "unverified" | "unrelated" | "refusal-paid" | "differs" | "same" | "nonce-used" | "refusal-unpaid" | "no-payment" | "not-checked";
 export type Parsed = { decision: any; payment: any | undefined; sealTx: string; network: string };
 export type CompareResult = { verdict: VerdictKey; comparison: Comparison; seal: SealResult | null; sealTx: string; network: string };
 
@@ -40,7 +40,8 @@ export function verdictOf(x: Comparison): VerdictKey {
   if (x.paidDespiteRefusal) return "refusal-paid";
   if (x.differences.length) return "differs";
   if (x.related) return "same";
-  if (!x.permitted) return x.nonce?.used ? "nonce-used" : "refusal-unpaid";
+  if (!x.nonce) return "not-checked";
+  if (!x.permitted) return x.nonce.used ? "nonce-used" : "refusal-unpaid";
   return "no-payment";
 }
 
