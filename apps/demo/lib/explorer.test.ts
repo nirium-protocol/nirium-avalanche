@@ -103,9 +103,9 @@ test("a decision receipt is recognized and checked by hash and payer signature",
 test("a receipt signed by a Safe: VALID, the wallet's answer is a chain check and decides the payer link", async () => {
   const safeRpc = read("../../../avalanche/fixtures/fuji-safe-selftest-rpc.json");
   const safeReceipt = read("../../../evidence/2026-12-22/fuji-safe-binding.json");
-  const rpc = (accepts: boolean) => ({ id, method }: { id: number; method: string }) => {
+  const rpc = (accepts: boolean) => ({ id, method, params }: { id: number; method: string; params: unknown[] }) => {
     const result = method === "eth_chainId" ? safeRpc.chainId : method === "eth_getTransactionReceipt" ? safeRpc.txReceipt
-      : accepts ? safeRpc.call.result : "0xffffffff" + "0".repeat(56);
+      : accepts && (params[0] as { data: string }).data === safeRpc.call.data ? safeRpc.call.result : "0xffffffff" + "0".repeat(56);
     return new Response(JSON.stringify({ jsonrpc: "2.0", id, result }), { headers: { "content-type": "application/json" } });
   };
   for (const accepts of [true, false]) {

@@ -53,8 +53,9 @@ export const VERSION = "nirium-payment-binding-v1";
 export const STATEMENT_PREFIX = "nirium-audit-v1:";
 export const EOA_ALG = "eip191-secp256k1";
 export const CONTRACT_WALLET_ALG = "eip191-eip1271";
-const ERC1271_ABI = parseAbi(["function isValidSignature(bytes32 hash, bytes signature) view returns (bytes4)"]);
-const ERC1271_MAGIC = "0x1626ba7e";
+// Read as the whole 32-byte word, as USDC does: a contract that echoes the call starts with the same 4 bytes.
+const ERC1271_ABI = parseAbi(["function isValidSignature(bytes32 hash, bytes signature) view returns (bytes32)"]);
+const ERC1271_MAGIC = "0x1626ba7e".padEnd(66, "0");
 
 const CHAINS = {
   "eip155:43114": { chain: avalanche, usdc: "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E" },
@@ -350,12 +351,17 @@ function documentChecks(doc, { p, net }, add) {
  */
 export async function contractWalletSignature(client, { wallet, statement, signature, blockNumber }) {
   if (!isHex(signature)) return { ok: false, detail: "agent.signature is not 0x hex" };
+  const ask = (text) => client.readContract({
+    address: wallet, abi: ERC1271_ABI, functionName: "isValidSignature",
+    args: [hashMessage(text), signature], blockNumber,
+  });
   try {
-    const answer = await client.readContract({
-      address: wallet, abi: ERC1271_ABI, functionName: "isValidSignature",
-      args: [hashMessage(statement), signature], blockNumber,
-    });
-    return { ok: String(answer).toLowerCase() === ERC1271_MAGIC, detail: `the wallet answered ${answer} with its state at block ${blockNumber}` };
+    const answer = await ask(statement);
+    if (answer !== ERC1271_MAGIC) return { ok: false, detail: `the wallet answered ${answer} with its state at block ${blockNumber}` };
+    // A contract that accepts the same signature for a text nobody signed accepts anything, so its yes says nothing.
+    const control = await ask(`${statement} (not signed)`).catch((e) => { if (noAnswer(e) !== null) throw e; });
+    if (control === ERC1271_MAGIC) return { ok: false, detail: `the wallet accepts this signature for any text (block ${blockNumber}), so it does not show who wrote this one` };
+    return { ok: true, detail: `the wallet accepted it with its state at block ${blockNumber}` };
   } catch (e) {
     const why = noAnswer(e);
     if (why !== null) return { ok: false, unchecked: true, detail: `NOT checked: ${why} (block ${blockNumber})` };
