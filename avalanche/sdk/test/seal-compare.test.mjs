@@ -33,6 +33,7 @@ const ZERO32 = "0x" + "11".repeat(32);
 
 const sent = new Map(); // hash -> { tx, status }
 let nextStatus = "0x1", chainIdHex = numberToHex(CHAIN_ID), server, rpc;
+let unanswered = null; // a method this node answers with an error of its own
 const receiptOf = (hash, from, to, status, logs = []) => ({
   transactionHash: hash, transactionIndex: "0x0", blockHash: ZERO32, blockNumber: "0x10", from, to, cumulativeGasUsed: "0x1", gasUsed: "0x1",
   effectiveGasPrice: "0x1", contractAddress: null, logsBloom: "0x" + "00".repeat(256), status, type: "0x2", logs,
@@ -44,6 +45,7 @@ const paid = receiptOf(PAY_TX, other.address, USDC, "0x1", [
 ]);
 
 async function answer(method, params) {
+  if (method === unanswered) throw new Error("header not found");
   switch (method) {
     case "eth_chainId": return chainIdHex;
     case "eth_blockNumber": return "0x20";
@@ -266,6 +268,17 @@ test("command line: decision receipts, --seal, --decision and --seller-signer, w
     assert.equal(r.code, 1);
     r = await run(f.pay, "--seal", tx);
     assert.equal(r.code, 1);
+    // An RPC that does not answer is NOT CHECKED (2), unless something else really failed (1).
+    const altered = { ...(await paymentDoc()), content_sha256: "0".repeat(64) };
+    for (const [method, args] of [["eth_getTransactionReceipt", [f.pay]], ["eth_getTransactionReceipt", [f.pay, "--decision", f.allowed]], ["eth_call", [f.refusal]], ["eth_getTransactionByHash", [f.refusal, "--seal", tx]]]) {
+      unanswered = method;
+      r = await run(...args);
+      assert.equal(r.code, 2, r.out); assert.match(r.out, /^NOT CHECKED {2}/m); assert.match(r.out, /RESULT: NOT CHECKED\n$/); assert.doesNotMatch(r.out, /^FAIL|no transfer found/m);
+    }
+    unanswered = "eth_getTransactionReceipt";
+    r = await run(save("x.json", altered));
+    unanswered = null;
+    assert.equal(r.code, 1, r.out); assert.match(r.out, /RESULT: INVALID\n$/);
     assert.equal((await run(f.refusal, "--no-sig")).code, 2);
     assert.equal((await run(f.pay, "--sael", tx)).code, 2, "a mistyped flag is an error, not a check silently skipped");
     assert.equal((await run(f.pay, "--seal")).code, 2);

@@ -54,7 +54,12 @@ export type Verdict =
   | { status: "rpc-error"; failure: RpcFailure }
   | { status: "bad-input"; message: string };
 
-const TRANSPORT = /HTTP request failed|Failed to fetch|Status: \d{3}/;
+/** Why the RPC left this unchecked, or null when some check really failed (that is a verdict) or none did. */
+export function unanswered(checks: { ok: boolean; detail?: string; unchecked?: boolean }[]): RpcFailure | null {
+  const failed = checks.filter((c) => !c.ok);
+  if (!failed.length || !failed.every((c) => c.unchecked)) return null;
+  return rpcFailureOf(failed[0].detail) ?? "unreachable";
+}
 
 export async function verifyReceipt(doc: unknown): Promise<Verdict> {
   let res;
@@ -64,9 +69,8 @@ export async function verifyReceipt(doc: unknown): Promise<Verdict> {
     const failure = rpcFailureOf(e);
     return failure ? { status: "rpc-error", failure } : { status: "bad-input", message: String((e as Error).message) };
   }
-  // A check that failed because the RPC did not answer is not a verdict on the receipt.
-  const transport = res.checks.find((c) => !c.ok && TRANSPORT.test(c.detail));
-  if (transport) return { status: "incomplete", checks: res.checks, failure: rpcFailureOf(transport.detail) ?? "unreachable" };
+  const failure = unanswered(res.checks);
+  if (failure) return { status: "incomplete", checks: res.checks, failure };
   return { status: res.ok ? "valid" : "invalid", checks: res.checks };
 }
 

@@ -15,11 +15,12 @@
 //
 // Every check lives in the modules verifyReceipt() and the browser run. This file only reads the
 // files, prints the checks and sets the exit code:
-// 0 = every check passed and nothing differs, 1 = something failed or differs, 2 = bad input.
+// 0 = every check passed and nothing differs, 1 = something failed or differs, 2 = bad input, or
+// NOT CHECKED: nothing failed, but the RPC gave no answer to at least one check.
 
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { verifyBinding } from "./verify-evm-core.mjs";
+import { verifyBinding, noAnswer } from "./verify-evm-core.mjs";
 import { verifySeal } from "./verify-evm-seal.mjs";
 import { verifyDecision, DECISION_VERSION } from "./sdk/decision.mjs";
 import { compareReceipts } from "./sdk/compare.mjs";
@@ -48,7 +49,7 @@ function parseArgs(argv) {
 }
 const readJson = (path, what) => { try { return JSON.parse(readFileSync(path, "utf8")); } catch (e) { return bad(`bad ${what} file: ${e.message}`); } };
 
-const printChecks = (checks) => { for (const c of checks) console.log(`${c.ok ? "PASS" : "FAIL"}  ${c.name}${c.detail ? "  [" + c.detail + "]" : ""}`); };
+const printChecks = (checks) => { for (const c of checks) console.log(`${c.ok ? "PASS" : c.unchecked ? "NOT CHECKED" : "FAIL"}  ${c.name}${c.detail ? "  [" + c.detail + "]" : ""}`); };
 
 function printComparison(c) {
   console.log(`\nDECISION ${c.outcome}${c.permitted ? "" : " (refused: nothing was to be signed)"}`);
@@ -78,28 +79,36 @@ async function main() {
   const decision = o["--decision"] ? readJson(o["--decision"], "--decision") : undefined;
 
   const res = { ok: true, checks: [] };
+  let differs = false;
   const take = (r, prefix = "") => { res.ok &&= r.ok; res.checks.push(...r.checks.map((c) => (prefix ? { ...c, name: prefix + c.name } : c))); };
   try {
     if (isDecision) {
       take(await verifyDecision(doc));
       // A hash-only decision names no nonce: there is nothing to look up.
-      if (doc.record) { res.comparison = await compareReceipts({ decision: doc, rpc }); res.ok &&= res.comparison.ok; }
+      if (doc.record) { res.comparison = await compareReceipts({ decision: doc, rpc }); differs = !res.comparison.ok; }
     } else take(await verifyBinding(doc, opts));
     if (decision) {
       res.comparison = await compareReceipts({ decision, payment: doc, rpc });
       take(res.comparison.decision, "decision: ");
-      res.ok &&= res.comparison.related === true && res.comparison.differences.length === 0 && !res.comparison.paidDespiteRefusal;
+      differs = res.comparison.related !== true || res.comparison.differences.length > 0 || res.comparison.paidDespiteRefusal;
     }
     if (o["--seal"]) { const s = await verifySeal(doc, { tx: o["--seal"], rpc }); take(s); res.seal = s.seal; }
-  } catch (e) { bad(`bad input: ${e.message}`); }
+  } catch (e) {
+    const why = noAnswer(e);
+    if (why === null) bad(`bad input: ${e.message}`);
+    take({ ok: false, checks: [{ name: "the RPC answered", ok: false, detail: why, unchecked: true }] });
+  }
+  res.ok &&= !differs;
+  // One check that really failed is a verdict, whatever the RPC left unanswered.
+  const notChecked = !res.ok && !differs && res.checks.every((c) => c.ok || c.unchecked);
 
   if (o["--json"]) console.log(JSON.stringify(res, null, 2));
   else {
     printChecks(res.checks);
-    if (res.comparison) printComparison(res.comparison);
-    console.log(res.ok ? "RESULT: VALID" : "RESULT: INVALID");
+    if (res.comparison && !notChecked) printComparison(res.comparison);
+    console.log(`RESULT: ${res.ok ? "VALID" : notChecked ? "NOT CHECKED" : "INVALID"}`);
   }
-  process.exit(res.ok ? 0 : 1);
+  process.exit(res.ok ? 0 : notChecked ? 2 : 1);
 }
 
 // Run main() when executed directly, including through the npm bin symlink: compare real paths,

@@ -108,6 +108,30 @@ test("full check offline: each altered field fails for its own reason", async ()
   }
 });
 
+test("an RPC that does not answer leaves a check unchecked; a check that really failed is still a failure", async () => {
+  const real = globalThis.fetch;
+  // The network is answered; the transaction is not.
+  const without = (fail) => async (_url, init) => {
+    const { id, method } = JSON.parse(init.body);
+    return method === "eth_chainId" ? new Response(JSON.stringify({ jsonrpc: "2.0", id, result: recorded.chainId }), { headers: { "content-type": "application/json" } }) : fail(id);
+  };
+  const error = (code, message) => (id) => new Response(JSON.stringify({ jsonrpc: "2.0", id, error: { code, message } }), { headers: { "content-type": "application/json" } });
+  const forged = clone(selftest); forged.record.payment.to = forged.record.payment.from;
+  try {
+    for (const fail of [() => new Response("busy", { status: 503 }), error(-32000, "header not found"), error(-32603, "missing trie node 12 (path )")]) {
+      globalThis.fetch = without(fail);
+      const failed = (await verifyBinding(clone(selftest))).checks.filter((c) => !c.ok);
+      assert.deepEqual(failed.map((c) => [c.name, c.unchecked]), [["tx receipt found", true]]);
+      const bad = (await verifyBinding(forged)).checks.filter((c) => !c.ok && !c.unchecked);
+      assert.deepEqual(bad.map((c) => c.name), ["content_sha256 == sha256(canonical(record))"]);
+    }
+  } finally { globalThis.fetch = real; }
+  // "There is no such transaction" is an answer.
+  const gone = clone(selftest); gone.record.payment.tx = "0x" + "ab".repeat(32);
+  const found = (await withRecordedRpc(() => verifyBinding(gone))).checks.find((c) => c.name === "tx receipt found");
+  assert.deepEqual([found.ok, "unchecked" in found], [false, false]);
+});
+
 test("browser-safe: the verifier, receipt and policy modules use nothing Node-only, and load with browser exports", () => {
   const files = ["../verify-evm-core.mjs", "../sdk/receipt.mjs", "../sdk/networks.mjs", "../policy/evm-policy.mjs", "../policy/rules-policy.mjs"];
   for (const f of files) {

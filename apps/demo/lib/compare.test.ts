@@ -1,7 +1,7 @@
 // Compare page logic, no network: what is accepted in each field and the name of each result.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readInputs, verdictOf, shown, type Problem } from "./compare.ts";
+import { readInputs, runCompare, verdictOf, shown, type Parsed, type Problem } from "./compare.ts";
 import { COMPARE_EXAMPLES } from "./compare-examples.ts";
 import { COMPARE_TEXT } from "./compare-text.ts";
 
@@ -31,6 +31,15 @@ test("every result has one name, and a receipt that fails its own checks is neve
   assert.equal(verdictOf(x({ related: null, payment: null, permitted: false, nonce: { used: false, block: 1 } })), "refusal-unpaid");
   assert.equal(verdictOf(x({ related: null, payment: null, permitted: false, nonce: { used: true, block: 1 } })), "nonce-used");
   assert.equal(verdictOf(x({ related: null, payment: null, nonce: { used: false, block: 1 } })), "no-payment");
+});
+
+test("a payment the RPC could not read is reported as that, not as a receipt that does not check out", async () => {
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (_url: string, init: RequestInit) => {
+    const { id, method } = JSON.parse(String(init.body));
+    return method === "eth_chainId" ? new Response(JSON.stringify({ jsonrpc: "2.0", id, result: "0xa869" }), { headers: { "content-type": "application/json" } }) : new Response("slow down", { status: 429 });
+  }) as typeof fetch;
+  try { assert.deepEqual(await runCompare(readInputs(same) as Parsed), { problem: { kind: "rpc", failure: "rate-limited" } }); } finally { globalThis.fetch = real; }
 });
 
 test("both languages name every result; amounts read in USDC", () => {

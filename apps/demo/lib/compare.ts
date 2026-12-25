@@ -2,7 +2,7 @@
 // Nothing leaves the browser except the read-only RPC calls to the receipts' own network.
 import { compareReceipts, type Comparison } from "nirium-avalanche/compare";
 import { verifySeal, type SealResult } from "nirium-avalanche/verify/seal";
-import { classify } from "./receipt.ts";
+import { classify, unanswered } from "./receipt.ts";
 import { HASH_RE, formatUnits, rpcFailureOf, type RpcFailure } from "./chain.ts";
 
 export type CompareInput = { decision: string; payment: string; seal: string };
@@ -50,6 +50,8 @@ export async function runCompare(p: Parsed): Promise<CompareResult | { problem: 
       compareReceipts({ decision: p.decision, payment: p.payment }),
       p.sealTx ? verifySeal(p.decision, { tx: p.sealTx }) : Promise.resolve(null),
     ]);
+    const failure = comparison.decision.ok && comparison.related !== false ? unanswered(comparison.payment?.checks ?? []) : null;
+    if (failure) return { problem: { kind: "rpc", failure } };
     return { verdict: verdictOf(comparison), comparison, seal, sealTx: p.sealTx, network: p.network };
   } catch (e) {
     const failure = rpcFailureOf(e);

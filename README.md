@@ -70,7 +70,8 @@ cd avalanche && npm ci
 node verify-evm-receipt.mjs ../evidence/2026-11-26/fuji-a2-binding.json
 ```
 
-Exit code 0 means valid, 1 means a check failed, 2 means bad input. `--no-sig` skips the
+Exit code 0 means valid, 1 means a check failed, 2 means bad input or that the RPC gave no answer
+(`NOT CHECKED`). `--no-sig` skips the
 signature check and says so in the output; it is only for testing against third-party
 transactions.
 

@@ -59,7 +59,7 @@ npx -p nirium-avalanche nirium-verify-evm receipt.json --decision decision.json
 npx -p nirium-avalanche nirium-verify-evm refusal.json --seal 0x...
 ```
 
-Exit code 0 means valid, 1 means a check failed, 2 means bad input.
+Exit code 0 means valid, 1 means a check failed, 2 means bad input or that the RPC gave no answer (`NOT CHECKED`).
 
 ## What a receipt can carry
 
