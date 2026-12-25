@@ -1,7 +1,7 @@
 // Compare page logic, no network: what is accepted in each field and the name of each result.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readInputs, runCompare, verdictOf, shown, type Parsed, type Problem } from "./compare.ts";
+import { readInputs, rowState, runCompare, verdictOf, shown, toneOf, type Parsed, type Problem } from "./compare.ts";
 import { COMPARE_EXAMPLES } from "./compare-examples.ts";
 import { COMPARE_TEXT } from "./compare-text.ts";
 
@@ -37,6 +37,14 @@ test("every result has one name, and a receipt that fails its own checks is neve
   // No nonce was read: that is never "refused, and not paid".
   assert.equal(verdictOf(x({ related: null, payment: null, permitted: false, nonce: null })), "not-checked");
   assert.equal(verdictOf(x({ related: null, payment: null, nonce: null })), "not-checked");
+});
+
+test("a result has the good colour only when all that was given checks out", () => {
+  for (const v of ["same", "refusal-unpaid", "no-payment"] as const) assert.deepEqual([toneOf(v, null), toneOf(v, { ok: true }), toneOf(v, { ok: false })], ["valid", "valid", "incomplete"], v);
+  for (const v of ["differs", "refusal-paid", "unverified"] as const) assert.equal(toneOf(v, { ok: true }), "invalid", v);
+  for (const v of ["nonce-used", "unrelated", "not-checked"] as const) assert.equal(toneOf(v, null), "incomplete", v);
+  const row = (o: object) => rowState({ field: "resource", authorized: "https://a", receipt: "https://a", onChain: null, same: true, ...o });
+  assert.deepEqual([row({}), row({ receipt: null }), row({ same: false })], ["same", "unchecked", "differs"]);
 });
 
 test("a payment the RPC could not read is reported as that, not as a receipt that does not check out", async () => {

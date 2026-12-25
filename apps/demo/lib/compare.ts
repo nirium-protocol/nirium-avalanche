@@ -46,6 +46,16 @@ export function verdictOf(x: Comparison): VerdictKey {
   return "no-payment";
 }
 
+/** The colour of a result: never the good one when the transaction given to date the decision does not date it. */
+export function toneOf(verdict: VerdictKey, seal: { ok: boolean } | null): "valid" | "invalid" | "incomplete" {
+  if (verdict === "differs" || verdict === "refusal-paid" || verdict === "unverified") return "invalid";
+  if (verdict === "nonce-used" || verdict === "unrelated" || verdict === "not-checked") return "incomplete";
+  return seal && !seal.ok ? "incomplete" : "valid";
+}
+
+/** A field that neither the payment receipt nor the chain states was not compared. */
+export const rowState = (w: Comparison["rows"][number]) => (!w.same ? "differs" : w.receipt === null && w.onChain === null ? "unchecked" : "same");
+
 export async function runCompare(p: Parsed): Promise<CompareResult | { problem: Problem }> {
   try {
     const [comparison, seal] = await Promise.all([

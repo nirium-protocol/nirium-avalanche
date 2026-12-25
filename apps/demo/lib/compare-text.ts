@@ -41,7 +41,7 @@ const en = {
   nonceFree: "Read at block {block}: the nonce has not been used.",
   sealed: "The decision already existed by {time}, sealed by {by}.", byPayer: "the payer", byOther: "another address",
   notSealed: "That transaction does not date this decision.",
-  allChecks: "See every check", pass: "Pass", fail: "Fail",
+  allChecks: "See every check", pass: "Pass", fail: "Fail", unchecked: "Not checked",
   homeTitle: "Did you pay what was approved?", homeText: "Put the approval next to the payment and spot the difference in seconds. Or show that a blocked payment never happened.", homeLink: "Put them side by side",
 };
 const es: typeof en = {
@@ -86,7 +86,7 @@ const es: typeof en = {
   nonceFree: "Leído en el bloque {block}: el nonce no se ha usado.",
   sealed: "La decisión ya existía el {time}. La selló {by}.", byPayer: "quien paga", byOther: "otra dirección",
   notSealed: "Esa transacción no da fecha a esta decisión.",
-  allChecks: "Ver todas las comprobaciones", pass: "Pasa", fail: "Falla",
+  allChecks: "Ver todas las comprobaciones", pass: "Pasa", fail: "Falla", unchecked: "Sin comprobar",
   homeTitle: "¿Se pagó lo que se aprobó?", homeText: "Pon la aprobación junto al pago y encuentra la diferencia en segundos. O muestra que un pago bloqueado nunca ocurrió.", homeLink: "Ponlos lado a lado",
 };
 export const COMPARE_TEXT = { en, es };

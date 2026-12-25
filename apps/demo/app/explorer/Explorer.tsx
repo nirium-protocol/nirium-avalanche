@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePrefs } from "../Prefs";
 import { STORIES } from "@/lib/examples.ts";
 import { fetchCid, type Attempt } from "@/lib/ipfs.ts";
-import { asText, classify, readDoc, verifyReceipt, isChainCheck, reasonKey, FOREIGN_URL, type Input, type InvalidReason, type Verdict } from "@/lib/receipt.ts";
+import { asText, classify, readDoc, verifyReceipt, isChainCheck, reasonKey, stateOf, FOREIGN_URL, type Input, type InvalidReason, type Verdict } from "@/lib/receipt.ts";
 import { FUJI, CCHAIN, NETWORKS, explorerTxUrl, formatUnits, lookupTransaction, rpcFailureOf, type RpcFailure, type TxView } from "@/lib/chain.ts";
 import type { Check } from "nirium-avalanche/verify";
 import { verifyDecision } from "nirium-avalanche/decision";
@@ -205,11 +205,11 @@ function ResultView({ result, onEdit, rechecking }: { result: Result; onEdit: (e
   if (v.status === "rpc-error") return <p className="card note warn">{t.rpcError[v.failure]}</p>;
   if (v.status === "bad-input") return <p className="card note">{t.badInput} <span className="mono">{v.message}</span></p>;
   const label = v.status === "valid" ? t.valid : v.status === "invalid" ? t.invalid : t.incomplete;
-  const lead = v.status === "incomplete" ? `${t.incompleteLead} ${t.rpcError[v.failure]}` : v.status === "valid" ? t.validLead : t.invalidLead;
+  const lead = v.status === "incomplete" ? `${t.incompleteLead} ${t.rpcError[v.failure]}` : v.status === "valid" ? (v.checks.some((c) => stateOf(c) === "unchecked") ? t.validPartLead : t.validLead) : t.invalidLead;
   return (
     <div>
       <SourceLine source={result.source} />
-      <p className={`verdict ${v.status}`}><Mark ok={v.status === "valid"} /> {label} <span className="net">{NETWORKS[result.network].name}</span>{result.edits.length > 0 && <span className="net edited">{t.mech.edited}</span>}</p>
+      <p className={`verdict ${v.status}`}><Mark ok={v.status === "incomplete" ? null : v.status === "valid"} /> {label} <span className="net">{NETWORKS[result.network].name}</span>{result.edits.length > 0 && <span className="net edited">{t.mech.edited}</span>}</p>
       <p>{result.edits.length ? t.mech.editedLead : lead}</p>
       <Mechanism links={links(result.doc, result.tx, v.checks)} network={NETWORKS[result.network].name} purpose={asText(result.doc.record?.purpose?.note) || null}
         edits={result.edits} onEdit={onEdit} rechecking={rechecking} owners={signedByWallet(result.original)} />
@@ -230,10 +230,10 @@ function CheckGroup({ title, checks }: { title: string; checks: Check[] }) {
       <h3>{title}</h3>
       <ol className="checks">
         {checks.map((c, i) => {
-          const why = !c.ok && reasonKey(c.name);
+          const state = stateOf(c), why = state === "fail" && reasonKey(c.name);
           return (
-            <li key={i} className={c.ok ? "pass" : "fail"}>
-              <span className="state"><Mark ok={c.ok} /> {c.ok ? t.pass : t.fail}</span>
+            <li key={i} className={state}>
+              <span className="state"><Mark ok={state === "unchecked" ? null : c.ok} /> {state === "pass" ? t.pass : state === "fail" ? t.fail : t.incomplete}</span>
               <span className="mono name">{c.name}</span>
               {why && <span className="why">{t.reasons[why]}</span>}
               {c.detail && <span className="mono detail">{c.detail}</span>}

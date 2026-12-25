@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { classify, verifyReceipt, isChainCheck, reasonKey } from "./receipt.ts";
+import { classify, verifyReceipt, isChainCheck, reasonKey, stateOf } from "./receipt.ts";
 import { links } from "./mechanism.ts";
 import { readTransaction, formatUnits, rpcFailureOf, FUJI, CCHAIN } from "./chain.ts";
 
@@ -80,6 +80,18 @@ test("could not check comes from the RPC, never from a text the file carries", a
     : new Response(JSON.stringify({ jsonrpc: "2.0", id, error: { code: -32000, message: "header not found" } }), { headers: { "content-type": "application/json" } });
   assert.equal((await withFetch(behind, () => verifyReceipt(receipt))).status, "incomplete");
   assert.equal((await withFetch(behind, () => verifyReceipt(forged))).status, "invalid");
+});
+
+test("a check that did not run is shown as not checked, neither passed nor failed", async () => {
+  assert.equal(stateOf({ name: "Transfer.to == payment.to", ok: true }), "pass");
+  assert.equal(stateOf({ name: "Transfer.to == payment.to", ok: false }), "fail");
+  assert.equal(stateOf({ name: "tx receipt found", ok: false, unchecked: true }), "unchecked");
+  // A receipt that names the seller's receipt and the response by hash: neither file is here.
+  const sha256 = "ab".repeat(32);
+  const doc = { ...receipt, record: { ...receipt.record, seller: { format: "jws", sha256 }, response: { sha256 } } };
+  const v = await withFetch(recordedRpc, () => verifyReceipt(doc));
+  const checks = "checks" in v ? v.checks.filter((c) => /^(seller|response) /.test(c.name)) : [];
+  assert.deepEqual(checks.map(stateOf), ["pass", "pass", "unchecked", "pass", "unchecked"]);
 });
 
 test("a log of another contract that only looks like a Transfer does not hide the payment", () => {

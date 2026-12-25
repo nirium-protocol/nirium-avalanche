@@ -85,6 +85,12 @@ export async function verifyReceipt(doc: unknown): Promise<Verdict> {
   return { status: res.ok ? "valid" : "invalid", checks: res.checks };
 }
 
+export type CheckState = "pass" | "fail" | "unchecked";
+
+/** How a check is shown. Nothing that did not run is shown as passed, nor as failed: nobody answered, or the file it needs was not given. */
+export const stateOf = (c: { name: string; ok: boolean; unchecked?: boolean }): CheckState =>
+  c.ok ? (c.name.includes("(NOT checked:") ? "unchecked" : "pass") : c.unchecked ? "unchecked" : "fail";
+
 /** Checks the chain answers, as opposed to checks of the receipt document on its own. */
 export const isChainCheck = (name: string) => /chainId|^tx |^log |^Transfer\.|AuthorizationUsed|^ERC-1271 /.test(name);
 
