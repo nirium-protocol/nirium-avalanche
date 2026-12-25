@@ -126,7 +126,7 @@ npx -y -p nirium-avalanche nirium-verify-evm receipt.json
 ```
 
 It prints one line per check and `RESULT: VALID` or `RESULT: INVALID`. It exits `0` when valid, `1`
-when a check fails and `2` on bad input, so it works in CI. For a refusal, the same command also checks on-chain that the payment's nonce was not used later.
+when a check fails and `2` on bad input or when something could not be checked (`RESULT: NOT CHECKED`), so it works in CI. For a refusal, the same command also checks on-chain that the payment's nonce was not used later.
 
 In a browser: [nirium.xyz/avalanche/explorer](https://nirium.xyz/avalanche/explorer).
 

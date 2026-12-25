@@ -59,7 +59,7 @@ npx -p nirium-avalanche nirium-verify-evm receipt.json --decision decision.json
 npx -p nirium-avalanche nirium-verify-evm refusal.json --seal 0x...
 ```
 
-Exit code 0 means valid, 1 means a check failed, 2 means bad input.
+Exit code 0 means valid, 1 means a check failed, 2 means bad input or that something could not be checked (`NOT CHECKED`).
 
 ## What a receipt can carry
 
@@ -120,7 +120,8 @@ r.differences;                                                   // e.g. ["amoun
 ```
 
 `compareReceipts` lists differences; it does not decide who is right. Without `payment` it reads from the
-token contract whether the decision's nonce was ever used.
+USDC contract whether the decision's nonce was ever used. A decision about another token cannot be checked
+that way: `nonce` is `null` and `ok` is `false`.
 
 ## Paying from a Safe
 

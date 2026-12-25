@@ -12,7 +12,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { verifyMessage } from "viem";
 import { privateKeyToAccount, generatePrivateKey } from "viem/accounts";
-import { canonicalize, contentSha256, sha256Hex, verifyBinding, STATEMENT_PREFIX } from "../verify-evm-core.mjs";
+import { canonicalize, contentSha256, sha256Hex, verifyBinding, verifyBindingDocument, decisionCodeProblem, sellerReceiptPayload, jsonAmbiguity, chainOf, STATEMENT_PREFIX } from "../verify-evm-core.mjs";
 import { computeContextHash } from "../policy/evm-policy.mjs";
 
 const read = (p) => JSON.parse(readFileSync(new URL(p, import.meta.url), "utf8"));
@@ -106,6 +106,81 @@ test("full check offline: each altered field fails for its own reason", async ()
     assert.equal(res.ok, false, name);
     assert.deepEqual(failing(res), [...expected].sort(), name);
   }
+});
+
+test("values are read exactly as the format writes them, even when the payer signed another form", async () => {
+  const payer = privateKeyToAccount(generatePrivateKey());
+  const signed = async (mutate) => {
+    const d = clone(selftest), p = d.record.payment;
+    p.from = payer.address; mutate(p);
+    d.content_sha256 = contentSha256(d.record);
+    const statement = STATEMENT_PREFIX + d.content_sha256;
+    d.agent = { alg: d.agent.alg, key: payer.address, signature: await payer.signMessage({ message: statement }), statement };
+    d.network = p.network;
+    return d;
+  };
+  const { amount, to, tx, locator, x402 } = selftest.record.payment;
+  const asked = await verifyBindingDocument(await signed(() => {}));
+  assert.deepEqual(failing(asked), []);
+  const cases = [
+    ...[`${amount} `, ` ${amount}`, `${amount}\n`, `0${amount}`, "0x" + Number(amount).toString(16), Number(amount), [amount], true, "1e4", "-1", "+1"].map((v) => ["amount", (p) => { p.amount = v; }]),
+    ...[String(locator.index), [locator.index], true, null, -1, 1.5, 2 ** 53].map((v) => ["index", (p) => { p.locator.index = v; }]),
+    ...[to.slice(2), `${to} `, [to], { a: 1 }].map((v) => ["to", (p) => { p.to = v; }]),
+    ...[tx.slice(0, -2), tx.replace("0x", "0X"), [tx]].map((v) => ["tx", (p) => { p.tx = v; }]),
+    ...[x402.nonce.replace("0x", "0X"), [x402.nonce], 7].map((v) => ["nonce", (p) => { p.x402.nonce = v; }]),
+    ...[["https://seller.example"], 7].map((v) => ["resource", (p) => { p.x402.resource = v; }]),
+    ...["constructor", "__proto__", "toString", [selftest.network]].map((v) => ["unsupported network", (p) => { p.network = v; }]),
+  ];
+  for (const [what, mutate] of cases) {
+    const d = await signed(mutate), name = `${what} ${JSON.stringify(d.record.payment)}`;
+    const offline = await verifyBindingDocument(d);
+    assert.deepEqual(failing(offline), ["document is well-formed"], name);
+    assert.match(offline.checks[0].detail, new RegExp(what), name);
+    await assert.rejects(withRecordedRpc(() => verifyBinding(d)), new RegExp(what), name);
+  }
+  for (const n of ["constructor", "__proto__", [selftest.network]]) assert.throws(() => chainOf(n), /unsupported network/);
+});
+
+test("a decision code is one of the list, not any name an object has", () => {
+  for (const code of ["constructor", "__proto__", "toString", "hasOwnProperty", ["OTHER"], null, 1, ""]) assert.match(decisionCodeProblem("DENY", code), /unknown decision\.code/, JSON.stringify(code));
+  assert.equal(decisionCodeProblem("DENY", "OTHER"), null);
+});
+
+test("a JSON text that can be read in two ways is named; every receipt we publish says one thing", () => {
+  for (const t of ['{"a":1,"a":2}', '{"a":1,"\\u0061":2}', '{"x":[{"a":1,"b":2,"a":3}]}', '{"__proto__":1,"__proto__":2}', '{ "a" : 1 , "a" : 2 }']) { JSON.parse(t); assert.match(String(jsonAmbiguity(t)), /appears twice/, t); }
+  for (const t of ['{"n":1e400}', '{"n":[-1e999]}']) { JSON.parse(t); assert.match(String(jsonAmbiguity(t)), /too big/, t); }
+  for (const t of ['{"a":1,"b":{"a":1}}', '[{"a":1},{"a":1}]', '{"a":"\\"a\\":1,\\"a\\":2"}', '{"a":{},"b":[],"c":"}{,"}', '{"m":1e3,"k":-0,"b":1e21}', '"x"', "null", JSON.stringify({ t: "x".repeat(2e5) + '\\"' })]) { JSON.parse(t); assert.equal(jsonAmbiguity(t), null, t.slice(0, 60)); }
+  const evidence = new URL("../../evidence/", import.meta.url);
+  const files = readdirSync(evidence, { recursive: true }).map(String).filter((f) => f.endsWith(".json"));
+  assert.ok(files.length > 20, `${files.length} files`);
+  for (const f of files) assert.equal(jsonAmbiguity(readFileSync(new URL(f.replaceAll("\\", "/"), evidence), "utf8")), null, f);
+  const jws = (payload) => ({ format: "jws", signature: `e30.${Buffer.from(payload).toString("base64url")}.AA` });
+  assert.deepEqual(sellerReceiptPayload(jws('{"payer":"a"}')), { payer: "a" });
+  assert.match(sellerReceiptPayload(jws('{"payer":"a","payer":"b"}')).message, /appears twice/);
+});
+
+test("an RPC that does not answer leaves a check unchecked; a check that really failed is still a failure", async () => {
+  const real = globalThis.fetch;
+  // The network is answered; the transaction is not.
+  const without = (fail) => async (_url, init) => {
+    const { id, method } = JSON.parse(init.body);
+    return method === "eth_chainId" ? new Response(JSON.stringify({ jsonrpc: "2.0", id, result: recorded.chainId }), { headers: { "content-type": "application/json" } }) : fail(id);
+  };
+  const error = (code, message) => (id) => new Response(JSON.stringify({ jsonrpc: "2.0", id, error: { code, message } }), { headers: { "content-type": "application/json" } });
+  const forged = clone(selftest); forged.record.payment.to = forged.record.payment.from;
+  try {
+    for (const fail of [() => new Response("busy", { status: 503 }), error(-32000, "header not found"), error(-32603, "missing trie node 12 (path )")]) {
+      globalThis.fetch = without(fail);
+      const failed = (await verifyBinding(clone(selftest))).checks.filter((c) => !c.ok);
+      assert.deepEqual(failed.map((c) => [c.name, c.unchecked]), [["tx receipt found", true]]);
+      const bad = (await verifyBinding(forged)).checks.filter((c) => !c.ok && !c.unchecked);
+      assert.deepEqual(bad.map((c) => c.name), ["content_sha256 == sha256(canonical(record))"]);
+    }
+  } finally { globalThis.fetch = real; }
+  // "There is no such transaction" is an answer.
+  const gone = clone(selftest); gone.record.payment.tx = "0x" + "ab".repeat(32);
+  const found = (await withRecordedRpc(() => verifyBinding(gone))).checks.find((c) => c.name === "tx receipt found");
+  assert.deepEqual([found.ok, "unchecked" in found], [false, false]);
 });
 
 test("browser-safe: the verifier, receipt and policy modules use nothing Node-only, and load with browser exports", () => {

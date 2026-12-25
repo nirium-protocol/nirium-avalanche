@@ -18,8 +18,8 @@ const failing = (res) => res.checks.filter((c) => !c.ok).map((c) => c.name).sort
 const accounts = (n) => Array.from({ length: n }, () => privateKeyToAccount(generatePrivateKey()));
 
 // The recorded chain. eth_call answers only the recorded question (wallet, hash, signature, block);
-// any other gets `otherwise`, a revert unless the test says something else.
-async function withChain(fn, { otherwise } = {}) {
+// any other gets `otherwise`, a revert unless the test says something else. `error`: every eth_call gets it.
+async function withChain(fn, { otherwise, error } = {}) {
   const real = globalThis.fetch;
   const calls = [];
   globalThis.fetch = async (_url, init) => {
@@ -32,6 +32,7 @@ async function withChain(fn, { otherwise } = {}) {
         const [{ to, data }, block] = params;
         calls.push({ to, data, block });
         const c = recorded.call;
+        if (error) return { jsonrpc: "2.0", id, error };
         if (to.toLowerCase() === c.to.toLowerCase() && data === c.data && block === c.block) return { jsonrpc: "2.0", id, result: c.result };
         if (otherwise !== undefined) return { jsonrpc: "2.0", id, result: otherwise };
         return { jsonrpc: "2.0", id, error: { code: 3, message: "execution reverted: GS026" } };
@@ -49,9 +50,13 @@ test("a receipt signed by a Safe is VALID, asked at the block of the payment", a
     const res = await verifyReceipt(receipt);
     assert.deepEqual(failing(res), []);
     assert.equal(res.ok, true);
-    assert.equal(calls.length, 1);
-    assert.equal(calls[0].block, recorded.txReceipt.blockNumber);
-    assert.equal(calls[0].to.toLowerCase(), receipt.record.payment.from.toLowerCase());
+    // Two questions: this receipt's text, and a text nobody signed, which the wallet must refuse.
+    assert.equal(calls.length, 2);
+    assert.notEqual(calls[0].data, calls[1].data);
+    for (const c of calls) {
+      assert.equal(c.block, recorded.txReceipt.blockNumber);
+      assert.equal(c.to.toLowerCase(), receipt.record.payment.from.toLowerCase());
+    }
   });
 });
 
@@ -77,9 +82,30 @@ test("each altered Safe receipt fails for its own reason", async () => {
 test("only the ERC-1271 value counts: no code, another value or a plain true are refused", async () => {
   const d = structuredClone(receipt);
   d.agent.signature = "0x" + "11".repeat(130);
-  for (const otherwise of ["0x", "0xffffffff" + "0".repeat(56), "0x" + "1".padStart(64, "0")]) {
+  for (const otherwise of ["0x", "0xffffffff" + "0".repeat(56), "0x" + "1".padStart(64, "0"), "0x1626ba7e" + "f".repeat(56)]) {
     assert.deepEqual(failing(await withChain(() => verifyReceipt(d), { otherwise })), [ERC1271], otherwise);
   }
+});
+
+test("a contract that accepts any text does not show who wrote this receipt", async () => {
+  for (const signature of [receipt.agent.signature, "0x", "0x" + "11".repeat(130)]) {
+    const d = structuredClone(receipt);
+    d.agent.signature = signature;
+    const res = await withChain(() => verifyReceipt(d), { otherwise: "0x1626ba7e" + "0".repeat(56) });
+    assert.deepEqual(failing(res), [ERC1271], signature);
+    assert.match(res.checks.find((c) => c.name === ERC1271).detail, /accepts this signature for any text/);
+  }
+});
+
+test("a node that cannot answer for the wallet is not a refusal; the wallet's own revert is, whatever its text says", async () => {
+  const check = async (error) => (await withChain(() => verifyReceipt(receipt), { error })).checks.find((c) => c.name === ERC1271);
+  for (const error of [{ code: -32000, message: "missing trie node 12 (path )" }, { code: -32005, message: "limit exceeded" }]) {
+    const c = await check(error);
+    assert.deepEqual([c.ok, c.unchecked], [false, true], error.message);
+    assert.match(c.detail, /^NOT checked/);
+  }
+  const c = await check({ code: 3, message: "execution reverted: HTTP request failed. Status: 429" });
+  assert.deepEqual([c.ok, "unchecked" in c], [false, false]);
 });
 
 test("offline, a contract wallet's signature is reported as NOT checked and does not pass", async () => {

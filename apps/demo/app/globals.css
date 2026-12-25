@@ -109,6 +109,7 @@ input[aria-invalid="true"] { border-color: var(--fail); }
 .state { display: inline-flex; align-items: center; gap: 0.35rem; font-weight: 800; font-size: 0.85rem; }
 .pass .state { color: var(--pass); }
 .fail .state { color: var(--fail); }
+.unchecked .state, .unchecked .wire { color: var(--warn); }
 .name { font-size: 0.88rem; overflow-wrap: anywhere; }
 .why, .detail { grid-column: 2; font-size: 0.82rem; }
 .detail { color: var(--muted); overflow-wrap: anywhere; }
@@ -187,11 +188,12 @@ a.sr:focus-visible { position: fixed; top: 0.5rem; left: 0.5rem; width: auto; he
 .wire svg { position: absolute; inset: 8px 0; width: 100%; height: 24px; overflow: visible; }
 .wire circle { fill: currentColor; }
 .w-line { stroke: currentColor; stroke-width: 2.5; fill: none; stroke-dasharray: 120; stroke-dashoffset: 120; animation: draw 0.5s ease-out forwards; animation-delay: calc(var(--i) * 70ms); }
-.fail .w-line { stroke-dasharray: 5 4; stroke-dashoffset: 0; animation: none; }
+.fail .w-line, .unchecked .w-line { stroke-dasharray: 5 4; stroke-dashoffset: 0; animation: none; }
 .w-gap { stroke: currentColor; stroke-width: 2.5; fill: none; }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 .w-badge { position: relative; font-size: 0.66rem; font-weight: 900; letter-spacing: 0.14em; background: var(--bg); border: 1px solid currentColor; border-radius: 999px; padding: 0.1rem 0.5rem; }
 .wire-why { grid-column: 1 / -1; margin: 0 1.25rem 0.5rem; padding: 0.5rem 0.75rem; border-radius: 0.75rem; background: var(--fail-soft); color: var(--fail); font-size: 0.84rem; font-weight: 600; }
+.unchecked .wire-why { background: var(--warn-soft); color: var(--warn); }
 .edits { border: 1px dashed var(--line-2); border-radius: 1.25rem; padding: 1rem 1.25rem; margin: 1rem 0 0; background: var(--bg); }
 .edits legend { padding: 0 0.4rem; margin: 0; }
 .edits .hint { margin: 0 0 0.75rem; }

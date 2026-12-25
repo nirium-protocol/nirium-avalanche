@@ -6,8 +6,9 @@ import { useRef, useState } from "react";
 import { usePrefs } from "../Prefs";
 import { COMPARE_TEXT } from "@/lib/compare-text.ts";
 import { COMPARE_EXAMPLES, type CompareInput } from "@/lib/compare-examples.ts";
-import { readInputs, runCompare, shown, type CompareResult, type Problem } from "@/lib/compare.ts";
+import { readInputs, rowState, runCompare, shown, toneOf, type CompareResult, type Problem } from "@/lib/compare.ts";
 import { NETWORKS, explorerTxUrl } from "@/lib/chain.ts";
+import { asText, stateOf } from "@/lib/receipt.ts";
 
 const short = (s: string) => (s.length > 24 && !s.startsWith("http") ? `${s.slice(0, 10)}…${s.slice(-6)}` : s);
 
@@ -87,10 +88,9 @@ function ResultView({ r }: { r: CompareResult }) {
   const { lang } = usePrefs();
   const c = COMPARE_TEXT[lang];
   const { comparison: x, seal, network, sealTx } = r;
-  const tone = { same: "valid", "refusal-unpaid": "valid", "no-payment": "valid", differs: "invalid", "refusal-paid": "invalid", "nonce-used": "incomplete", unrelated: "incomplete", unverified: "invalid" }[r.verdict];
   return (
     <div>
-      <p className={`verdict ${tone}`}>{c.verdict[r.verdict].title} <span className="net">{NETWORKS[network].name}</span><span className="net">{x.outcome}</span></p>
+      <p className={`verdict ${toneOf(r.verdict, seal)}`}>{c.verdict[r.verdict].title} <span className="net">{NETWORKS[network].name}</span><span className="net">{asText(x.outcome)}</span></p>
       <p>{c.verdict[r.verdict].text}</p>
 
       {x.rows.length > 0 && (
@@ -99,12 +99,12 @@ function ResultView({ r }: { r: CompareResult }) {
             <thead><tr><th scope="col">{c.field}</th><th scope="col">{c.authorized}</th><th scope="col">{c.receipt}</th><th scope="col">{c.chain}</th><th scope="col">{c.state}</th></tr></thead>
             <tbody>
               {x.rows.map((w) => (
-                <tr key={w.field} className={w.same ? "pass" : "fail"}>
+                <tr key={w.field} className={{ same: "pass", differs: "fail", unchecked: "unchecked" }[rowState(w)]}>
                   <th scope="row">{c.fields[w.field]}</th>
-                  <td className="mono" data-label={c.authorized} title={w.authorized}>{short(shown(w.field, w.authorized))}</td>
+                  <td className="mono" data-label={c.authorized} title={asText(w.authorized)}>{short(shown(w.field, w.authorized))}</td>
                   <td className="mono" data-label={c.receipt} title={w.receipt ?? undefined}>{w.receipt === null ? c.notStated : short(shown(w.field, w.receipt))}</td>
                   <td className="mono" data-label={c.chain} title={w.onChain ?? undefined}>{w.onChain === null ? (w.field === "resource" ? c.notOnChain : c.noTransfer) : short(shown(w.field, w.onChain))}</td>
-                  <td className="state" data-label={c.state}>{w.same ? c.same : c.differs}</td>
+                  <td className="state" data-label={c.state}>{c[rowState(w)]}</td>
                 </tr>
               ))}
             </tbody>
@@ -128,8 +128,8 @@ function ResultView({ r }: { r: CompareResult }) {
             <h3>{name}</h3>
             <ol className="checks">
               {checks.map((k, i) => (
-                <li key={i} className={k.ok ? "pass" : "fail"}>
-                  <span className="state">{k.ok ? c.pass : c.fail}</span><span className="mono name">{k.name}</span>
+                <li key={i} className={stateOf(k)}>
+                  <span className="state">{c[stateOf(k)]}</span><span className="mono name">{k.name}</span>
                   {k.detail && <span className="mono detail">{k.detail}</span>}
                 </li>
               ))}

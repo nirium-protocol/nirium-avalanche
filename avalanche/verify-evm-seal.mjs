@@ -9,7 +9,7 @@
 // payment on chain to date it.
 
 import { createPublicClient, http, stringToHex, isAddressEqual } from "viem";
-import { STATEMENT_PREFIX, contentSha256, chainOf } from "./verify-evm-core.mjs";
+import { STATEMENT_PREFIX, contentSha256, chainOf, isText } from "./verify-evm-core.mjs";
 
 const HASH = /^[0-9a-f]{64}$/;
 
@@ -31,7 +31,7 @@ export async function verifySeal(doc, { tx, network = doc?.network, rpc, record 
   const add = (name, ok, detail = "") => { checks.push({ name, ok: !!ok, detail }); return !!ok; };
   const done = (seal = null) => ({ ok: checks.every((c) => c.ok), checks, seal });
 
-  if (!add("seal: content_sha256 is 64 hex", HASH.test(String(doc?.content_sha256)))) return done();
+  if (!add("seal: content_sha256 is 64 hex", isText(doc?.content_sha256, HASH))) return done();
   if (record !== undefined) {
     let computed;
     try { computed = contentSha256(record); } catch (e) { computed = `(${e.message})`; }

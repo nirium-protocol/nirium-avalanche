@@ -18,6 +18,7 @@ const en = {
     "not-a-payment": "The second field needs a payment receipt (nirium-payment-binding-v1) as JSON.",
     "bad-seal": "The transaction must be a hash: 0x and 64 characters.",
     "unknown-network": "This receipt is for a network this page does not read.",
+    ambiguous: "One of these receipts can be read in two ways: it writes the same key twice, or a number too big to be read.",
     "bad-input": "These receipts could not be read:",
   },
   verdict: {
@@ -27,6 +28,7 @@ const en = {
     "refusal-unpaid": { title: "Refused, and not paid", text: "The decision refused this payment, and no payment with its nonce has settled." },
     "nonce-used": { title: "Refused, but its nonce was used", text: "The chain marks this nonce as used: the payment settled or the payer cancelled it. The payment receipt would tell which." },
     "no-payment": { title: "Authorized, no receipt to compare", text: "The policy allowed this payment. Add the payment receipt to compare them." },
+    "not-checked": { title: "Cannot be checked", text: "This decision names a token that is not Circle's USDC on this network, so this page cannot tell whether the payment was made." },
     unrelated: { title: "Two different payments", text: "These receipts do not describe the same payment, so there is nothing to compare." },
     unverified: { title: "A receipt does not check out", text: "At least one of the receipts fails its own checks, so this comparison proves nothing. The failed check is in the list below." },
   },
@@ -39,7 +41,7 @@ const en = {
   nonceFree: "Read at block {block}: the nonce has not been used.",
   sealed: "The decision already existed by {time}, sealed by {by}.", byPayer: "the payer", byOther: "another address",
   notSealed: "That transaction does not date this decision.",
-  allChecks: "See every check", pass: "Pass", fail: "Fail",
+  allChecks: "See every check", pass: "Pass", fail: "Fail", unchecked: "Not checked",
   homeTitle: "Did you pay what was approved?", homeText: "Put the approval next to the payment and spot the difference in seconds. Or show that a blocked payment never happened.", homeLink: "Put them side by side",
 };
 const es: typeof en = {
@@ -61,6 +63,7 @@ const es: typeof en = {
     "not-a-payment": "El segundo campo necesita un recibo de pago (nirium-payment-binding-v1) en JSON.",
     "bad-seal": "La transacción debe ser un hash: 0x y 64 caracteres.",
     "unknown-network": "Este recibo es de una red que esta página no lee.",
+    ambiguous: "Uno de estos recibos se puede leer de dos maneras: repite una clave o trae un número demasiado grande.",
     "bad-input": "No se pudieron leer estos recibos:",
   },
   verdict: {
@@ -70,6 +73,7 @@ const es: typeof en = {
     "refusal-unpaid": { title: "Rechazado y no pagado", text: "La decisión rechazó este pago, y no se ha hecho ningún pago con su nonce." },
     "nonce-used": { title: "Rechazado, pero su nonce se usó", text: "La cadena marca este nonce como usado: el pago se hizo o quien paga lo canceló. El recibo del pago diría cuál de las dos." },
     "no-payment": { title: "Autorizado, sin recibo para comparar", text: "La política permitió este pago. Agrega el recibo del pago para compararlos." },
+    "not-checked": { title: "No se puede comprobar", text: "Esta decisión nombra un token que no es el USDC de Circle en esta red, así que esta página no puede saber si el pago se hizo." },
     unrelated: { title: "Dos pagos distintos", text: "Estos recibos no describen el mismo pago, así que no hay nada que comparar." },
     unverified: { title: "Un recibo no pasa sus comprobaciones", text: "Al menos uno de los recibos falla, así que esta comparación no prueba nada. La comprobación que falló está en la lista de abajo." },
   },
@@ -82,7 +86,7 @@ const es: typeof en = {
   nonceFree: "Leído en el bloque {block}: el nonce no se ha usado.",
   sealed: "La decisión ya existía el {time}. La selló {by}.", byPayer: "quien paga", byOther: "otra dirección",
   notSealed: "Esa transacción no da fecha a esta decisión.",
-  allChecks: "Ver todas las comprobaciones", pass: "Pasa", fail: "Falla",
+  allChecks: "Ver todas las comprobaciones", pass: "Pasa", fail: "Falla", unchecked: "Sin comprobar",
   homeTitle: "¿Se pagó lo que se aprobó?", homeText: "Pon la aprobación junto al pago y encuentra la diferencia en segundos. O muestra que un pago bloqueado nunca ocurrió.", homeLink: "Ponlos lado a lado",
 };
 export const COMPARE_TEXT = { en, es };

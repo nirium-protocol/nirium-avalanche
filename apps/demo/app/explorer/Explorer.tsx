@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePrefs } from "../Prefs";
 import { STORIES } from "@/lib/examples.ts";
 import { fetchCid, type Attempt } from "@/lib/ipfs.ts";
-import { classify, classifyDoc, verifyReceipt, isChainCheck, reasonKey, FOREIGN_URL, type Verdict } from "@/lib/receipt.ts";
+import { asText, classify, readDoc, verifyReceipt, isChainCheck, reasonKey, stateOf, FOREIGN_URL, type Input, type InvalidReason, type Verdict } from "@/lib/receipt.ts";
 import { FUJI, CCHAIN, NETWORKS, explorerTxUrl, formatUnits, lookupTransaction, rpcFailureOf, type RpcFailure, type TxView } from "@/lib/chain.ts";
 import type { Check } from "nirium-avalanche/verify";
 import { verifyDecision } from "nirium-avalanche/decision";
@@ -20,11 +20,12 @@ type Source = { cid: string; gateway: string; cidCheck: boolean | null };
 type Result =
   | { kind: "receipt"; network: string; verdict: Verdict; source: Source | null; original: Record<string, any>; doc: Record<string, any>; tx: TxView | null; edits: Edit[] }
   | { kind: "decision"; network: string; ok: boolean; checks: Check[]; source: Source | null; doc: Record<string, any> }
+  | { kind: "unreadable"; message: string }
   | { kind: "tx"; found: TxView[]; error: RpcFailure | null }
   | { kind: "foreign"; family: "stellar" | "svm"; cid: string | null }
   | { kind: "mismatch"; cid: string; gateway: string }
   | { kind: "not-found"; cid: string; attempts: Attempt[] }
-  | { kind: "invalid"; reason: "not-json" | "not-a-receipt" | "unknown-network" | "unrecognized" };
+  | { kind: "invalid"; reason: InvalidReason };
 
 const short = (s: string) => (s.length > 20 ? `${s.slice(0, 8)}…${s.slice(-6)}` : s);
 const host = (url: string) => url.replace(/^https:\/\//, "");
@@ -40,12 +41,12 @@ export function Explorer() {
   const [rechecking, setRechecking] = useState(false);
   const detected = text.trim() ? classify(text) : null;
 
-  async function checkDoc(doc: any, source: Source | null, firstEdit?: Edit) {
-    const c = classifyDoc(doc);
+  async function checkDoc(c: Input, source: Source | null, firstEdit?: Edit) {
     if (c.kind === "foreign") return setResult({ kind: "foreign", family: c.family, cid: source?.cid ?? null });
     if (c.kind === "decision") {
       setBusy("checking");
-      const v = await verifyDecision(c.doc);
+      let v;
+      try { v = await verifyDecision(c.doc); } catch (e) { return setResult({ kind: "unreadable", message: String((e as Error).message) }); }
       return setResult({ kind: "decision", network: c.network, ok: v.ok, checks: v.checks.map((k) => ({ ...k, detail: k.detail ?? "" })), source, doc: c.doc });
     }
     if (c.kind !== "receipt") return setResult({ kind: "invalid", reason: c.kind === "invalid" ? c.reason : "not-a-receipt" });
@@ -85,15 +86,13 @@ export function Explorer() {
     if (c.kind === "invalid") return setResult({ kind: "invalid", reason: c.reason });
     if (c.kind === "foreign") return setResult({ kind: "foreign", family: c.family, cid: null });
     try {
-      if (c.kind === "receipt" || c.kind === "decision") return await checkDoc(c.doc, null, firstEdit);
+      if (c.kind === "receipt" || c.kind === "decision") return await checkDoc(c, null, firstEdit);
       if (c.kind === "cid") {
         setBusy("fetching");
         const got = await fetchCid(c.cid);
         if (got.status === "mismatch") return setResult({ kind: "mismatch", cid: c.cid, gateway: got.gateway });
         if (got.status === "not-found") return setResult({ kind: "not-found", cid: c.cid, attempts: got.attempts });
-        let doc: unknown;
-        try { doc = JSON.parse(new TextDecoder().decode(got.bytes)); } catch { return setResult({ kind: "invalid", reason: "not-json" }); }
-        return await checkDoc(doc, { cid: c.cid, gateway: got.gateway, cidCheck: got.cidCheck }, firstEdit);
+        return await checkDoc(readDoc(new TextDecoder().decode(got.bytes)), { cid: c.cid, gateway: got.gateway, cidCheck: got.cidCheck }, firstEdit);
       }
       setBusy("checking");
       const found: TxView[] = [];
@@ -187,6 +186,7 @@ function SourceLine({ source }: { source: Source | null }) {
 function ResultView({ result, onEdit, rechecking }: { result: Result; onEdit: (e: Edit | null) => void; rechecking: boolean }) {
   const { t } = usePrefs();
   if (result.kind === "invalid") return <p className="card note">{t.invalidInput[result.reason]}</p>;
+  if (result.kind === "unreadable") return <p className="card note">{t.badInput} <span className="mono">{result.message}</span></p>;
   if (result.kind === "tx") return <TxResult result={result} />;
   if (result.kind === "foreign") {
     const href = result.cid ? `${FOREIGN_URL[result.family]}?cid=${encodeURIComponent(result.cid)}` : FOREIGN_URL[result.family];
@@ -205,13 +205,13 @@ function ResultView({ result, onEdit, rechecking }: { result: Result; onEdit: (e
   if (v.status === "rpc-error") return <p className="card note warn">{t.rpcError[v.failure]}</p>;
   if (v.status === "bad-input") return <p className="card note">{t.badInput} <span className="mono">{v.message}</span></p>;
   const label = v.status === "valid" ? t.valid : v.status === "invalid" ? t.invalid : t.incomplete;
-  const lead = v.status === "incomplete" ? `${t.incompleteLead} ${t.rpcError[v.failure]}` : v.status === "valid" ? t.validLead : t.invalidLead;
+  const lead = v.status === "incomplete" ? `${t.incompleteLead} ${t.rpcError[v.failure]}` : v.status === "valid" ? (v.checks.some((c) => stateOf(c) === "unchecked") ? t.validPartLead : t.validLead) : t.invalidLead;
   return (
     <div>
       <SourceLine source={result.source} />
-      <p className={`verdict ${v.status}`}><Mark ok={v.status === "valid"} /> {label} <span className="net">{NETWORKS[result.network].name}</span>{result.edits.length > 0 && <span className="net edited">{t.mech.edited}</span>}</p>
+      <p className={`verdict ${v.status}`}><Mark ok={v.status === "incomplete" ? null : v.status === "valid"} /> {label} <span className="net">{NETWORKS[result.network].name}</span>{result.edits.length > 0 && <span className="net edited">{t.mech.edited}</span>}</p>
       <p>{result.edits.length ? t.mech.editedLead : lead}</p>
-      <Mechanism links={links(result.doc, result.tx, v.checks)} network={NETWORKS[result.network].name} purpose={result.doc.record?.purpose?.note ?? null}
+      <Mechanism links={links(result.doc, result.tx, v.checks)} network={NETWORKS[result.network].name} purpose={asText(result.doc.record?.purpose?.note) || null}
         edits={result.edits} onEdit={onEdit} rechecking={rechecking} owners={signedByWallet(result.original)} />
       <details className="all-checks">
         <summary>{t.mech.allChecks.replace("{n}", String(v.checks.length))}</summary>
@@ -230,10 +230,10 @@ function CheckGroup({ title, checks }: { title: string; checks: Check[] }) {
       <h3>{title}</h3>
       <ol className="checks">
         {checks.map((c, i) => {
-          const why = !c.ok && reasonKey(c.name);
+          const state = stateOf(c), why = state === "fail" && reasonKey(c.name);
           return (
-            <li key={i} className={c.ok ? "pass" : "fail"}>
-              <span className="state"><Mark ok={c.ok} /> {c.ok ? t.pass : t.fail}</span>
+            <li key={i} className={state}>
+              <span className="state"><Mark ok={state === "unchecked" ? null : c.ok} /> {state === "pass" ? t.pass : state === "fail" ? t.fail : t.incomplete}</span>
               <span className="mono name">{c.name}</span>
               {why && <span className="why">{t.reasons[why]}</span>}
               {c.detail && <span className="mono detail">{c.detail}</span>}
@@ -289,7 +289,8 @@ function DecisionResult({ result }: { result: Extract<Result, { kind: "decision"
   const { t } = usePrefs();
   const r = result.doc.record ?? {};
   const i = r.intent ?? {};
-  const outcome = String(r.decision?.outcome ?? "");
+  const outcome = asText(r.decision?.outcome);
+  const usdc = asText(i.asset).toLowerCase() === NETWORKS[result.network].usdc;
   const lead = !result.ok ? t.decision.invalidLead : outcome === "DENY" ? t.decision.deny : outcome === "WAIT" ? t.decision.wait : t.decision.other;
   return (
     <div>
@@ -298,14 +299,14 @@ function DecisionResult({ result }: { result: Extract<Result, { kind: "decision"
       <p>{lead}</p>
       <dl className="facts mono">
         <dt>{t.decision.outcome}</dt><dd>{outcome}</dd>
-        {r.decision?.reason && <><dt>{t.decision.reason}</dt><dd>{r.decision.reason}</dd></>}
-        {r.decision?.policyVersion && <><dt>{t.decision.policy}</dt><dd>{r.decision.policyVersion}</dd></>}
-        <dt>{t.decision.amount}</dt><dd>{formatUnits(String(i.amount ?? ""), typeof i.decimals === "number" ? i.decimals : null)} USDC</dd>
-        <dt>{t.decision.to}</dt><dd title={i.to}>{short(String(i.to ?? ""))}</dd>
-        <dt>{t.decision.from}</dt><dd title={i.from}>{short(String(i.from ?? ""))}</dd>
-        <dt>{t.decision.resource}</dt><dd>{String(i.resource ?? "")}</dd>
-        {r.purpose?.note && <><dt>{t.decision.purpose}</dt><dd>{r.purpose.note}</dd></>}
-        {r.purpose?.ref && <><dt>{t.decision.ref}</dt><dd>{r.purpose.ref}</dd></>}
+        {r.decision?.reason && <><dt>{t.decision.reason}</dt><dd>{asText(r.decision.reason)}</dd></>}
+        {r.decision?.policyVersion && <><dt>{t.decision.policy}</dt><dd>{asText(r.decision.policyVersion)}</dd></>}
+        <dt>{t.decision.amount}</dt><dd>{i.amount === undefined ? "" : usdc ? `${formatUnits(asText(i.amount), 6)} USDC` : `${asText(i.amount)} (${t.rawUnits}, ${short(asText(i.asset))})`}</dd>
+        <dt>{t.decision.to}</dt><dd title={asText(i.to)}>{short(asText(i.to))}</dd>
+        <dt>{t.decision.from}</dt><dd title={asText(i.from)}>{short(asText(i.from))}</dd>
+        <dt>{t.decision.resource}</dt><dd>{asText(i.resource)}</dd>
+        {r.purpose?.note && <><dt>{t.decision.purpose}</dt><dd>{asText(r.purpose.note)}</dd></>}
+        {r.purpose?.ref && <><dt>{t.decision.ref}</dt><dd>{asText(r.purpose.ref)}</dd></>}
       </dl>
       <p className="note">{t.decision.noChain}</p>
       <CheckGroup title={t.groupReceipt} checks={result.checks} />

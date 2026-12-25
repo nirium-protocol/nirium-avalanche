@@ -1,8 +1,8 @@
 "use client";
 // The result drawn as the mechanism: the receipt on the left, the transfer on the chain on the
-// right, and a wire for each thing that must match. Each wire says PASS or FAIL in words and, when
-// it breaks, why. The visitor can edit the receipt and watch the wires that depend on that field
-// break, with the same verifier re-run on the chain answers already read.
+// right, and a wire for each thing that must match. Each wire says PASS, FAIL or NOT CHECKED in
+// words and, when it does not pass, why. The visitor can edit the receipt and watch the wires that
+// depend on that field break, with the same verifier re-run on the chain answers already read.
 import { usePrefs } from "../Prefs";
 import type { Link, Edit } from "@/lib/mechanism.ts";
 import { reasonKey } from "@/lib/receipt.ts";
@@ -31,22 +31,23 @@ export function Mechanism({ links, network, purpose, edits, onEdit, rechecking, 
       )}
       <ol className="wires">
         {links.map((l, i) => {
-          const why = l.failed ? reasonKey(l.failed) : null;
+          const why = l.state === "fail" && l.failed ? reasonKey(l.failed) : null;
+          const label = l.state === "pass" ? t.pass : l.state === "fail" ? t.fail : t.incomplete;
           return (
-            <li key={l.key} className={`wire-row ${l.ok ? "pass" : "fail"}`} style={{ ["--i" as string]: i }}>
-              <span className="sr">{m.srRow.replace("{what}", m.links[l.key]).replace("{receipt}", l.receipt).replace("{chain}", l.chain ?? m.none).replace("{state}", l.ok ? t.pass : t.fail)}</span>
+            <li key={l.key} className={`wire-row ${l.state}`} style={{ ["--i" as string]: i }}>
+              <span className="sr">{m.srRow.replace("{what}", m.links[l.key]).replace("{receipt}", l.receipt).replace("{chain}", l.chain ?? m.none).replace("{state}", label)}</span>
               <div className="side left" aria-hidden="true"><span className="side-label">{m.links[l.key]}</span><span className="mono side-value">{l.receipt}</span></div>
               <div className="wire" aria-hidden="true">
                 <svg viewBox="0 0 120 24" preserveAspectRatio="none" focusable="false">
-                  {l.ok
+                  {l.state !== "fail"
                     ? <path className="w-line" d="M4 12H116" />
                     : <><path className="w-line" d="M4 12H50" /><path className="w-line" d="M70 12H116" /><path className="w-gap" d="M53 5l5 14M62 5l5 14" /></>}
                   <circle cx="4" cy="12" r="3.5" /><circle cx="116" cy="12" r="3.5" />
                 </svg>
-                <span className="w-badge">{l.ok ? t.pass : t.fail}</span>
+                <span className="w-badge">{label}</span>
               </div>
               <div className="side right" aria-hidden="true"><span className="side-label">{m.chainLinks[l.key]}</span><span className="mono side-value">{l.chain ?? m.none}</span></div>
-              {!l.ok && <p className="wire-why">{why ? t.reasons[why] : m.notChecked}</p>}
+              {!l.ok && <p className="wire-why">{why ? t.reasons[why] : l.state === "fail" ? l.failed : m.notChecked}</p>}
             </li>
           );
         })}

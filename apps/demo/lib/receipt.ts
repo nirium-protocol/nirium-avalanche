@@ -2,7 +2,7 @@
 // receipt the visitor pasted, and sorts the result for the page. Nothing leaves the browser except
 // the RPC calls the verifier makes to the receipt's own network.
 
-import { verifyBinding, type Check } from "nirium-avalanche/verify";
+import { verifyBinding, jsonAmbiguity, type Check } from "nirium-avalanche/verify";
 import { extractCid } from "./ipfs.ts";
 import { NETWORKS, HASH_RE, rpcFailureOf, type RpcFailure } from "./chain.ts";
 
@@ -12,7 +12,8 @@ export type Input =
   | { kind: "hash"; hash: string }
   | { kind: "cid"; cid: string }
   | { kind: "foreign"; family: "stellar" | "svm" }
-  | { kind: "invalid"; reason: "not-json" | "not-a-receipt" | "unknown-network" | "unrecognized" };
+  | { kind: "invalid"; reason: InvalidReason };
+export type InvalidReason = "not-json" | "ambiguous" | "not-a-receipt" | "unknown-network" | "unrecognized";
 
 /** Decides what was pasted: a CID (or gateway URL), a transaction hash, or a receipt. The network
  *  comes from the receipt itself, never from the page. */
@@ -20,9 +21,7 @@ export function classify(text: string): Input {
   const t = text.trim();
   if (!t) return { kind: "invalid", reason: "unrecognized" };
   if (t.startsWith("{")) {
-    let doc: any;
-    try { doc = JSON.parse(t); } catch { return { kind: "invalid", reason: "not-json" }; }
-    return classifyDoc(doc);
+    return readDoc(t);
   }
   const cid = extractCid(t);
   if (cid) return { kind: "cid", cid };
@@ -32,16 +31,28 @@ export function classify(text: string): Input {
   return { kind: "invalid", reason: "unrecognized" };
 }
 
+/** The text of a file or of the field, as a receipt. One that can be read in two ways is not read at all. */
+export function readDoc(text: string): Input {
+  let doc: any;
+  try { doc = JSON.parse(text); } catch { return { kind: "invalid", reason: "not-json" }; }
+  return jsonAmbiguity(text) ? { kind: "invalid", reason: "ambiguous" } : classifyDoc(doc);
+}
+
+/** Any value of the file as text to show: a field that should be text can hold a list or an object. */
+export const asText = (v: unknown): string => (typeof v === "string" ? v : v === undefined || v === null ? "" : JSON.stringify(v));
+
 /** A parsed document: a receipt for this page's networks, one for another network, or neither. */
 export function classifyDoc(doc: any): Input {
-  const network = doc?.record?.payment?.network ?? doc?.network;
+  const isDecision = doc?.version === "nirium-decision-v1";
+  const network = isDecision ? doc.network : doc?.record?.payment?.network ?? doc?.network;
+  const known = typeof network === "string" && Object.hasOwn(NETWORKS, network);
   if (typeof network === "string" && network.startsWith("stellar:")) return { kind: "foreign", family: "stellar" };
   if (typeof network === "string" && network.startsWith("solana:")) return { kind: "foreign", family: "svm" };
   // A decision receipt (what the payer's pre-sign policy decided, refusals included) has no
   // transfer to bind to: it is checked by its hash and the payer's signature.
-  if (doc?.version === "nirium-decision-v1") return NETWORKS[network] ? { kind: "decision", doc, network } : { kind: "invalid", reason: "unknown-network" };
+  if (isDecision) return known ? { kind: "decision", doc, network } : { kind: "invalid", reason: "unknown-network" };
   if (typeof doc?.record?.payment?.network !== "string") return { kind: "invalid", reason: "not-a-receipt" };
-  if (!NETWORKS[network]) return { kind: "invalid", reason: "unknown-network" };
+  if (!known) return { kind: "invalid", reason: "unknown-network" };
   return { kind: "receipt", doc, network };
 }
 
@@ -54,7 +65,12 @@ export type Verdict =
   | { status: "rpc-error"; failure: RpcFailure }
   | { status: "bad-input"; message: string };
 
-const TRANSPORT = /HTTP request failed|Failed to fetch|Status: \d{3}/;
+/** Why the RPC left this unchecked, or null when some check really failed (that is a verdict) or none did. */
+export function unanswered(checks: { ok: boolean; detail?: string; unchecked?: boolean }[]): RpcFailure | null {
+  const failed = checks.filter((c) => !c.ok);
+  if (!failed.length || !failed.every((c) => c.unchecked)) return null;
+  return rpcFailureOf(failed[0].detail) ?? "unreachable";
+}
 
 export async function verifyReceipt(doc: unknown): Promise<Verdict> {
   let res;
@@ -64,11 +80,16 @@ export async function verifyReceipt(doc: unknown): Promise<Verdict> {
     const failure = rpcFailureOf(e);
     return failure ? { status: "rpc-error", failure } : { status: "bad-input", message: String((e as Error).message) };
   }
-  // A check that failed because the RPC did not answer is not a verdict on the receipt.
-  const transport = res.checks.find((c) => !c.ok && TRANSPORT.test(c.detail));
-  if (transport) return { status: "incomplete", checks: res.checks, failure: rpcFailureOf(transport.detail) ?? "unreachable" };
+  const failure = unanswered(res.checks);
+  if (failure) return { status: "incomplete", checks: res.checks, failure };
   return { status: res.ok ? "valid" : "invalid", checks: res.checks };
 }
+
+export type CheckState = "pass" | "fail" | "unchecked";
+
+/** How a check is shown. Nothing that did not run is shown as passed, nor as failed: nobody answered, or the file it needs was not given. */
+export const stateOf = (c: { name: string; ok: boolean; unchecked?: boolean }): CheckState =>
+  c.ok ? (c.name.includes("(NOT checked:") ? "unchecked" : "pass") : c.unchecked ? "unchecked" : "fail";
 
 /** Checks the chain answers, as opposed to checks of the receipt document on its own. */
 export const isChainCheck = (name: string) => /chainId|^tx |^log |^Transfer\.|AuthorizationUsed|^ERC-1271 /.test(name);
@@ -80,7 +101,8 @@ export function reasonKey(name: string): string | null {
   if (/^(EIP-191|ERC-1271) signature/.test(name)) return "signature";
   if (name.startsWith("agent.key")) return "signer";
   if (name.startsWith("agent block")) return "unsigned";
-  if (name.startsWith("Transfer.value")) return "amount";
+  if (name.startsWith("Transfer.value") || name.startsWith("decimals")) return "amount";
+  if (name.startsWith("asset is")) return "token";
   if (name.startsWith("Transfer.to")) return "destination";
   if (name.startsWith("Transfer.from")) return "authority";
   if (name.startsWith("AuthorizationUsed")) return "nonce";

@@ -70,7 +70,8 @@ export function readTransaction(receipt: Receipt, network: string, hash: string,
   const nonces: TxView["nonces"] = [];
   for (const log of receipt.logs) {
     const [topic0, a, b] = log.topics.map((t) => t.toLowerCase());
-    if (topic0 === TRANSFER && log.topics.length === 3) {
+    // Any contract in the transaction can log something under this name: only an ERC-20 amount is read.
+    if (topic0 === TRANSFER && log.topics.length === 3 && HASH_RE.test(log.data)) {
       const token = log.address.toLowerCase();
       transfers.push({ logIndex: Number(BigInt(log.logIndex)), token, from: topicAddress(a), to: topicAddress(b), value: BigInt(log.data).toString(), usdc: token === usdc });
     } else if (topic0 === AUTHORIZATION_USED && log.topics.length === 3) {

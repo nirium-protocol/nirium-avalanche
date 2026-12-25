@@ -11,6 +11,7 @@
 import { createPublicClient, http, parseAbi, isAddressEqual } from "viem";
 import { verifyBinding, chainOf } from "../verify-evm-core.mjs";
 import { verifyDecision } from "./decision.mjs";
+import { NETWORKS } from "./networks.mjs";
 
 const ABI = parseAbi(["function authorizationState(address authorizer, bytes32 nonce) view returns (bool)"]);
 const addr = (a, b) => { try { return isAddressEqual(a, b); } catch { return false; } };
@@ -30,7 +31,8 @@ const PERMITS = new Set(["ALLOWED", "SIGNED"]);
  *   rows,          // [{ field, authorized, receipt, onChain, same }]; null where that side does not say
  *   differences,   // names of the rows that differ
  *   paidDespiteRefusal,
- *   nonce,         // without a payment receipt: { used, block }, read from the token contract
+ *   nonce,         // without a payment receipt: { used, block }, read from the USDC contract, or null when
+ *                  // the decision names another token: then nothing says whether it was paid, and ok is false
  *   decision, payment // the full check of each: { ok, checks }
  * }>}
  */
@@ -45,7 +47,10 @@ export async function compareReceipts({ decision, decisionRecord, payment, rpc }
   if (!payment) {
     // authorizationState is true when the nonce was used OR cancelled by the payer: either way no
     // payment with this nonce can settle later. False means it has not settled up to this block.
-    const client = createPublicClient({ chain: chainOf(intent.network), transport: http(rpc) });
+    const chain = chainOf(intent.network);
+    // Only Circle's contract is asked. The decision names the token, and any other contract may answer anything.
+    if (!addr(intent.asset, NETWORKS[intent.network].usdc)) return out;
+    const client = createPublicClient({ chain, transport: http(rpc) });
     const chainId = await client.getChainId();
     if (intent.network !== `eip155:${chainId}`) throw new Error(`RPC chainId ${chainId} does not match ${intent.network}`);
     const blockNumber = await client.getBlockNumber();
