@@ -9,7 +9,7 @@
     "url": "git+https://github.com/nirium-protocol/nirium-avalanche.git",
     "directory": "avalanche"
   },
-  "homepage": "https://github.com/nirium-protocol/nirium-avalanche#readme",
+  "homepage": "https://nirium.xyz/avalanche",
   "bugs": {
     "url": "https://github.com/nirium-protocol/nirium-avalanche/issues"
   },

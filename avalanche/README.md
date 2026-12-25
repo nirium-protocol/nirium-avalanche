@@ -33,7 +33,7 @@ app. Settlement is done by PayAI, an independent x402 facilitator.
 
 | Import | What it is |
 |---|---|
-| `nirium-avalanche` | Everything below, from one import: `x402Serve`, `createX402Fetch`, `settlementOf`, `sellerReceiptOf`, `bindReceipt`, `verifyReceipt`, `bindDecision`, `verifyDecision`, `collectDecisions`, `createRulesPolicy`, `sealReceipt`, `verifySeal`, `compareReceipts`, `checkPayToProof`, `DECISION_CODES`, `attemptOf`, the post-quantum functions and the network constants |
+| `nirium-avalanche` | Everything below, from one import: `x402Serve`, `createX402Fetch`, `safeSigner`, `settlementOf`, `sellerReceiptOf`, `bindReceipt`, `verifyReceipt`, `bindDecision`, `verifyDecision`, `collectDecisions`, `createRulesPolicy`, `sealReceipt`, `verifySeal`, `compareReceipts`, `checkPayToProof`, `DECISION_CODES`, `attemptOf`, the post-quantum functions and the network constants |
 | `nirium-avalanche/policy` | The pre-sign policy gate (decodes what is about to be signed, asks your policy, signs only on a bound ALLOW) |
 | `nirium-avalanche/policy/rules` | A small reference policy engine: max amount, approval line, allowlists, a refusal code on every DENY/WAIT, and an optional payout-proof check (`payToProof`) |
 | `nirium-avalanche/policy/payto-proof` | `checkPayToProof`: is this payTo one the seller publishes (draft x402 Payout Proofs, DNS and well-known file)? |
@@ -49,6 +49,9 @@ Check a receipt from the command line:
 
 ```bash
 npx -p nirium-avalanche nirium-verify-evm receipt.json
+# a real one to try: our own test payment on Avalanche C-Chain
+curl -sO https://raw.githubusercontent.com/nirium-protocol/nirium-avalanche/main/evidence/2026-11-27/cchain-mainnet-market-binding.json
+npx -p nirium-avalanche nirium-verify-evm cchain-mainnet-market-binding.json
 # with what you received: the seller's receipt and the response body
 npx -p nirium-avalanche nirium-verify-evm receipt.json --seller-receipt seller.json --response-body body.bin
 # the seller's EIP-712 receipt must be signed by the address that was paid

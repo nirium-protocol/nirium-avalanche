@@ -78,7 +78,7 @@ policy (ALLOWED, SIGNED), settled by PayAI, with a payer-signed receipt.
 |---|---|---|---|---|---|---|
 | 2026-11-27 | Avalanche Fuji | [`0x2777d92e…3cd7`](https://testnet.snowtrace.io/tx/0x2777d92e4f981d5e9132fb6b48fb47eaf7500d778ba6b912569b2e74e5533cd7) | logIndex 1 | 0.01 USDC | `2026-11-26/fuji-market-binding.json` | VALID, payer-signed (18 checks) |
 
-Team self-test with test tokens. The market is Fuji-only; on mainnet each sale would be income.
+Team self-test with test tokens. The market was Fuji-only at the time; it moved to mainnet later (next section).
 
 ## x402 market on Fly (testnet, then mainnet)
 
@@ -140,8 +140,8 @@ EIP-191 one, and three altered copies that must fail. Team self-test with test t
 | fuji-pq-other-key.json | INVALID: a valid ML-DSA signature from a key the payer never registered |
 | fuji-pq-registered-after.json | INVALID: the registered key on a payment of 26 Nov, before the registration |
 
-Anchored on the Nirium testnet node on 5 Dec 2026 (`POST /api/audit/binding`, which accepts `pq`
-since core-private#368): [`QmPFgUCxgmHscdt9ixQieTuKJ63Wd9npC59wansBD7oek2`](https://nirium.xyz/verify?cid=QmPFgUCxgmHscdt9ixQieTuKJ63Wd9npC59wansBD7oek2),
+Anchored on the Nirium testnet node on 5 Dec 2026 (`POST /api/audit/binding`, which accepts
+`pq`): [`QmPFgUCxgmHscdt9ixQieTuKJ63Wd9npC59wansBD7oek2`](https://nirium.xyz/verify?cid=QmPFgUCxgmHscdt9ixQieTuKJ63Wd9npC59wansBD7oek2),
 byte-identical to `fuji-pq-binding.json` and VALID with `--require-pq` after download. The same
 request with one byte of the pq signature flipped was refused (400) and not anchored. Open it at
 [nirium.xyz/avalanche/explorer](https://nirium.xyz/avalanche/explorer?cid=QmPFgUCxgmHscdt9ixQieTuKJ63Wd9npC59wansBD7oek2).

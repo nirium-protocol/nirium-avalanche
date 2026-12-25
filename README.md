@@ -16,6 +16,19 @@ nothing else from us. A receipt can also be pointed at from an ERC-8004 validati
 This is [Nirium](https://nirium.xyz) on Avalanche. Nirium started on Stellar; this repo brings
 the same receipt format and the same pre-sign policy contract to Avalanche C-Chain and Fuji.
 
+## Try it in 30 seconds
+
+Check one of our own test payments against Avalanche C-Chain. You need Node.js 20 or later, and no account or key:
+
+```bash
+curl -sO https://raw.githubusercontent.com/nirium-protocol/nirium-avalanche/main/evidence/2026-11-27/cchain-mainnet-market-binding.json
+npx -y -p nirium-avalanche nirium-verify-evm cchain-mainnet-market-binding.json
+```
+
+It prints one line per check and ends with `RESULT: VALID`. Change the amount inside the file and it ends with
+`RESULT: INVALID`. In a browser: [receipt checker](https://nirium.xyz/avalanche/explorer) and
+[authorized against paid](https://nirium.xyz/avalanche/compare).
+
 ## Status
 
 | Piece | Fuji | C-Chain mainnet |
@@ -43,6 +56,7 @@ They are labeled `selftest` and are not usage. Nothing here has had an external 
 | [`avalanche/verify-evm-core.mjs`](avalanche/verify-evm-core.mjs) | Checks a receipt against a USDC `Transfer` log (tx hash + block logIndex), the EIP-3009 `AuthorizationUsed` nonce and the payer's signature. The one verifier: the CLI, `verifyReceipt` and the browser run this file |
 | [`avalanche/verify-evm-receipt.mjs`](avalanche/verify-evm-receipt.mjs) | The command line for it (`npx -p nirium-avalanche nirium-verify-evm receipt.json`) |
 | [`avalanche/verify-evm-seal.mjs`](avalanche/verify-evm-seal.mjs) | A ledger date for a receipt: checks that a transaction carries its statement, so the record existed by that block. Useful for a refusal, which has no payment on chain |
+| [`avalanche/verify-evm-seller.mjs`](avalanche/verify-evm-seller.mjs) | Whether the seller's own x402 receipt (EIP-712) was signed by the address you expect, such as the one that was paid |
 | [`avalanche/sdk/compare.mjs`](avalanche/sdk/compare.mjs) | Authorized against paid: puts a decision receipt, its payment receipt and the transfer on chain side by side and lists what differs |
 | [`avalanche/sdk/`](avalanche/sdk/README.md) | The library: `x402Serve` to charge, `createX402Fetch` to pay (with an optional policy), `bindReceipt` and `verifyReceipt` |
 | [`avalanche/policy/`](avalanche/policy/README.md) | Pre-sign policy: DENY, WAIT, a timeout and every malformed answer sign nothing |
@@ -51,6 +65,7 @@ They are labeled `selftest` and are not usage. Nothing here has had an external 
 | [`avalanche/erc8004-fuji/`](avalanche/erc8004-fuji/README.md) | Register an agent and point an ERC-8004 validation request at a receipt (Fuji) |
 | [`avalanche/pq-registry/`](avalanche/pq-registry/README.md) | `NiriumPqKeyRegistry`: each payer registers, once, sha-256 of its ML-DSA-65 key, so a receipt's post-quantum signature can be tied to the payer |
 | [`scripts/`](scripts) | Fuji key setup |
+| [`apps/demo/`](apps/demo) | The site at [nirium.xyz/avalanche](https://nirium.xyz/avalanche): the receipt checker and the authorized-against-paid page |
 | [`evidence/`](evidence/README.md) | The team's test payments, each with its receipt and explorer link |
 
 ## Quick start
@@ -95,14 +110,15 @@ const receipt = await bindReceipt({ tx: settlementOf(res).transaction, network: 
 
 | Suite | Command | Network |
 |---|---|---|
-| Verifier core and conformance vectors, 39 tests (hash against `node:crypto`, EIP-191, the full check on recorded RPC answers, altered fields) | `cd avalanche && npm ci && npm run test:verify` | none |
+| Verifier core and conformance vectors (hash against `node:crypto`, EIP-191, the full check on recorded RPC answers, altered fields) | `cd avalanche && npm ci && npm run test:verify` | none |
 | Verifier, 23 cases against real transactions | `cd avalanche && npm ci && bash run-tests.sh` | public C-Chain and Fuji RPC |
-| Pre-sign policy, 20 tests | `cd avalanche && npm ci && npm run test:policy` | none |
-| Library, 46 tests | `cd avalanche && npm ci && npm run test:sdk` | one test reads the public Fuji RPC |
-| Market, 4 tests | `cd avalanche && npm ci && cd market && npm ci && npm test` | none |
+| Pre-sign policy | `cd avalanche && npm ci && npm run test:policy` | none |
+| Library | `cd avalanche && npm ci && npm run test:sdk` | one test reads the public Fuji RPC |
+| Market | `cd avalanche && npm ci && cd market && npm ci && npm test` | none |
 | ERC-8004 dry run | `cd avalanche/erc8004-fuji && npm ci && node register.mjs --dry-run --from 0x... --uri ipfs://x` | public Fuji RPC, simulation only |
 
-CI runs all of them on every pull request. The verifier fixtures point at a third-party payment
+CI runs all of them on every pull request. On 25 Dec 2026 they were 121 tests and 23 live cases, all passing.
+The verifier fixtures point at a third-party payment
 and are labeled as such: they test the verifier, they are not usage of this project.
 
 ## Rules this code follows
