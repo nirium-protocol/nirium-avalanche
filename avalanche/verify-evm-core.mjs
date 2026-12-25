@@ -123,6 +123,30 @@ export function contentSha256(record) {
   return sha256Hex(canonicalize(record));
 }
 
+/**
+ * Why a JSON text can be read in two ways, or null. JSON.parse keeps the last of two equal keys and turns a
+ * number too big for it into Infinity, so the file may show a person something other than what was signed.
+ * I-JSON (RFC 7493), which JCS builds on, forbids both. For a text that JSON.parse already accepted.
+ */
+export function jsonAmbiguity(text) {
+  const open = []; // the keys seen in each open object, null for an open array
+  let expectKey = false;
+  for (const [t] of text.matchAll(/"[^"\\]*(?:\\.[^"\\]*)*"|-?\d[\d.eE+-]*|[{}[\],:]/g)) {
+    if (t === "{") { open.push(new Set()); expectKey = true; }
+    else if (t === "[") { open.push(null); expectKey = false; }
+    else if (t === "}" || t === "]") { open.pop(); expectKey = false; }
+    else if (t === ",") expectKey = !!open.at(-1);
+    else if (t === ":") expectKey = false;
+    else if (t[0] === '"') {
+      if (!expectKey) continue;
+      const key = JSON.parse(t), keys = open.at(-1);
+      if (keys.has(key)) return `the key ${JSON.stringify(key)} appears twice in the same object`;
+      keys.add(key);
+    } else if (!Number.isFinite(Number(t))) return `the number ${t.slice(0, 40)} is too big to be read`;
+  }
+  return null;
+}
+
 const eqAddr = (a, b) => { try { return isAddressEqual(a, b); } catch { return false; } };
 
 // The values a receipt is compared by, read exactly as the format writes them. BigInt("10000 "),
@@ -250,7 +274,8 @@ export function sellerReceiptPayload(receipt) {
     if (parts.length !== 3) return new Error("jws receipt signature is not a compact JWS");
     if (receipt.payload !== undefined) return new Error("jws receipt must not carry a separate payload");
     try {
-      const payload = JSON.parse(base64UrlToText(parts[1]));
+      const text = base64UrlToText(parts[1]), payload = JSON.parse(text), problem = jsonAmbiguity(text);
+      if (problem) return new Error(`jws payload: ${problem}`);
       return isPlain(payload) ? payload : new Error("jws payload is not an object");
     } catch (e) { return new Error(`jws payload unreadable (${e.message})`); }
   }

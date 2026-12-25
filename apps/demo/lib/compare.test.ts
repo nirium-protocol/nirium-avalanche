@@ -14,6 +14,9 @@ test("the examples are read, and each field refuses what does not belong in it",
   assert.equal(kind({ ...same, decision: "" }), "not-a-decision");
   assert.equal(kind({ ...same, payment: same.decision }), "not-a-payment");
   assert.equal(kind({ ...refused, seal: "0x12" }), "bad-seal");
+  const twice = (text: string) => text.replace('"amount":', '"amount":"1","amount":');
+  assert.equal(kind({ ...same, decision: twice(same.decision) }), "ambiguous");
+  assert.equal(kind({ ...same, payment: twice(same.payment) }), "ambiguous");
   const { record, ...hashOnly } = JSON.parse(refused.decision);
   assert.equal(kind({ ...refused, decision: JSON.stringify(hashOnly) }), "hash-only");
   assert.equal(kind({ ...refused, decision: JSON.stringify({ ...hashOnly, record, network: "eip155:1" }) }), "unknown-network");

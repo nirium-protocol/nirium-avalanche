@@ -85,6 +85,7 @@ const en = {
   badInput: "This does not read as a receipt:",
   invalidInput: {
     "not-json": "This starts like JSON but does not parse.",
+    ambiguous: "This JSON can be read in two ways: it writes the same key twice, or a number too big to be read. It is not checked.",
     "not-a-receipt": "This JSON has no record.payment.network, so it is not a receipt.",
     "unknown-network": "This receipt is not for Avalanche Fuji or C-Chain.",
     unrecognized: "Paste a CID, a 0x transaction hash or a receipt (JSON).",
@@ -227,6 +228,7 @@ const es: typeof en = {
   badInput: "Esto no se lee como un recibo:",
   invalidInput: {
     "not-json": "Empieza como JSON pero no se puede leer.",
+    ambiguous: "Este JSON se puede leer de dos maneras: repite una clave o trae un número demasiado grande. No se comprueba.",
     "not-a-receipt": "Este JSON no tiene record.payment.network, así que no es un recibo.",
     "unknown-network": "Este recibo no es de Fuji ni de C-Chain de Avalanche.",
     unrecognized: "Pega un CID, un hash de transacción 0x o un recibo (JSON).",

@@ -18,6 +18,7 @@ const en = {
     "not-a-payment": "The second field needs a payment receipt (nirium-payment-binding-v1) as JSON.",
     "bad-seal": "The transaction must be a hash: 0x and 64 characters.",
     "unknown-network": "This receipt is for a network this page does not read.",
+    ambiguous: "One of these receipts can be read in two ways: it writes the same key twice, or a number too big to be read.",
     "bad-input": "These receipts could not be read:",
   },
   verdict: {
@@ -62,6 +63,7 @@ const es: typeof en = {
     "not-a-payment": "El segundo campo necesita un recibo de pago (nirium-payment-binding-v1) en JSON.",
     "bad-seal": "La transacción debe ser un hash: 0x y 64 caracteres.",
     "unknown-network": "Este recibo es de una red que esta página no lee.",
+    ambiguous: "Uno de estos recibos se puede leer de dos maneras: repite una clave o trae un número demasiado grande.",
     "bad-input": "No se pudieron leer estos recibos:",
   },
   verdict: {

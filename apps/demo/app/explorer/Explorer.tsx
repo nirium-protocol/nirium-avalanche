@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePrefs } from "../Prefs";
 import { STORIES } from "@/lib/examples.ts";
 import { fetchCid, type Attempt } from "@/lib/ipfs.ts";
-import { classify, classifyDoc, verifyReceipt, isChainCheck, reasonKey, FOREIGN_URL, type Verdict } from "@/lib/receipt.ts";
+import { classify, readDoc, verifyReceipt, isChainCheck, reasonKey, FOREIGN_URL, type Input, type InvalidReason, type Verdict } from "@/lib/receipt.ts";
 import { FUJI, CCHAIN, NETWORKS, explorerTxUrl, formatUnits, lookupTransaction, rpcFailureOf, type RpcFailure, type TxView } from "@/lib/chain.ts";
 import type { Check } from "nirium-avalanche/verify";
 import { verifyDecision } from "nirium-avalanche/decision";
@@ -24,7 +24,7 @@ type Result =
   | { kind: "foreign"; family: "stellar" | "svm"; cid: string | null }
   | { kind: "mismatch"; cid: string; gateway: string }
   | { kind: "not-found"; cid: string; attempts: Attempt[] }
-  | { kind: "invalid"; reason: "not-json" | "not-a-receipt" | "unknown-network" | "unrecognized" };
+  | { kind: "invalid"; reason: InvalidReason };
 
 const short = (s: string) => (s.length > 20 ? `${s.slice(0, 8)}…${s.slice(-6)}` : s);
 const host = (url: string) => url.replace(/^https:\/\//, "");
@@ -40,8 +40,7 @@ export function Explorer() {
   const [rechecking, setRechecking] = useState(false);
   const detected = text.trim() ? classify(text) : null;
 
-  async function checkDoc(doc: any, source: Source | null, firstEdit?: Edit) {
-    const c = classifyDoc(doc);
+  async function checkDoc(c: Input, source: Source | null, firstEdit?: Edit) {
     if (c.kind === "foreign") return setResult({ kind: "foreign", family: c.family, cid: source?.cid ?? null });
     if (c.kind === "decision") {
       setBusy("checking");
@@ -85,15 +84,13 @@ export function Explorer() {
     if (c.kind === "invalid") return setResult({ kind: "invalid", reason: c.reason });
     if (c.kind === "foreign") return setResult({ kind: "foreign", family: c.family, cid: null });
     try {
-      if (c.kind === "receipt" || c.kind === "decision") return await checkDoc(c.doc, null, firstEdit);
+      if (c.kind === "receipt" || c.kind === "decision") return await checkDoc(c, null, firstEdit);
       if (c.kind === "cid") {
         setBusy("fetching");
         const got = await fetchCid(c.cid);
         if (got.status === "mismatch") return setResult({ kind: "mismatch", cid: c.cid, gateway: got.gateway });
         if (got.status === "not-found") return setResult({ kind: "not-found", cid: c.cid, attempts: got.attempts });
-        let doc: unknown;
-        try { doc = JSON.parse(new TextDecoder().decode(got.bytes)); } catch { return setResult({ kind: "invalid", reason: "not-json" }); }
-        return await checkDoc(doc, { cid: c.cid, gateway: got.gateway, cidCheck: got.cidCheck }, firstEdit);
+        return await checkDoc(readDoc(new TextDecoder().decode(got.bytes)), { cid: c.cid, gateway: got.gateway, cidCheck: got.cidCheck }, firstEdit);
       }
       setBusy("checking");
       const found: TxView[] = [];

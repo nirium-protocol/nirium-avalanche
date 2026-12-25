@@ -20,7 +20,7 @@
 
 import { readFileSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { verifyBinding, noAnswer } from "./verify-evm-core.mjs";
+import { verifyBinding, noAnswer, jsonAmbiguity } from "./verify-evm-core.mjs";
 import { verifySeal } from "./verify-evm-seal.mjs";
 import { verifyDecision, DECISION_VERSION } from "./sdk/decision.mjs";
 import { compareReceipts } from "./sdk/compare.mjs";
@@ -59,7 +59,13 @@ function parseArgs(argv) {
   if (file === undefined) bad(USAGE);
   return { file, o };
 }
-const readJson = (path, what) => { try { return JSON.parse(readFileSync(path, "utf8")); } catch (e) { return bad(`bad ${what} file: ${e.message}`); } };
+const readJson = (path, what) => {
+  try {
+    const text = readFileSync(path, "utf8"), doc = JSON.parse(text), problem = jsonAmbiguity(text);
+    if (problem) throw new Error(problem);
+    return doc;
+  } catch (e) { return bad(`bad ${what} file: ${e.message}`); }
+};
 
 const printChecks = (checks) => { for (const c of checks) print(`${c.ok ? "PASS" : c.unchecked ? "NOT CHECKED" : "FAIL"}  ${c.name}${c.detail ? "  [" + c.detail + "]" : ""}`); };
 

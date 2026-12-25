@@ -6,8 +6,9 @@ import { classify, unanswered } from "./receipt.ts";
 import { HASH_RE, formatUnits, rpcFailureOf, type RpcFailure } from "./chain.ts";
 
 export type CompareInput = { decision: string; payment: string; seal: string };
+type PlainProblem = "not-a-decision" | "hash-only" | "not-a-payment" | "bad-seal" | "unknown-network" | "ambiguous";
 export type Problem =
-  | { kind: "not-a-decision" | "hash-only" | "not-a-payment" | "bad-seal" | "unknown-network" }
+  | { kind: PlainProblem }
   | { kind: "rpc"; failure: RpcFailure }
   | { kind: "bad-input"; message: string };
 export type VerdictKey = "unverified" | "unrelated" | "refusal-paid" | "differs" | "same" | "nonce-used" | "refusal-unpaid" | "no-payment" | "not-checked";
@@ -15,15 +16,15 @@ export type Parsed = { decision: any; payment: any | undefined; sealTx: string; 
 export type CompareResult = { verdict: VerdictKey; comparison: Comparison; seal: SealResult | null; sealTx: string; network: string };
 
 export function readInputs(v: CompareInput): Parsed | { problem: Problem } {
-  const no = (kind: "not-a-decision" | "hash-only" | "not-a-payment" | "bad-seal" | "unknown-network") => ({ problem: { kind } as Problem });
+  const no = (kind: PlainProblem) => ({ problem: { kind } as Problem });
   const d = classify(v.decision);
-  if (d.kind === "invalid" && d.reason === "unknown-network") return no("unknown-network");
+  if (d.kind === "invalid" && (d.reason === "unknown-network" || d.reason === "ambiguous")) return no(d.reason);
   if (d.kind !== "decision") return no("not-a-decision");
   if (!d.doc.record?.intent) return no("hash-only");
   let payment: any;
   if (v.payment.trim()) {
     const p = classify(v.payment);
-    if (p.kind === "invalid" && p.reason === "unknown-network") return no("unknown-network");
+    if (p.kind === "invalid" && (p.reason === "unknown-network" || p.reason === "ambiguous")) return no(p.reason);
     if (p.kind !== "receipt") return no("not-a-payment");
     payment = p.doc;
   }

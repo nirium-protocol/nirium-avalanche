@@ -329,7 +329,10 @@ test("command line: text from the file stays on its own line, with invisible cha
     onOneLine(r); assert.equal(JSON.parse(r.out).comparison.rows[2].receipt, resource);
     r = await run(save("v.json", JSON.stringify({ ...(await paymentDoc()), version: EXTRA + "x".repeat(5000) })));
     assert.equal(r.code, 1); onOneLine(r); assert.ok(r.out.includes(`version=${ESCAPED}`)); assert.ok(r.out.split("\n").every((l) => l.length < 1100), "a long value does not push the rest off the screen");
-    // Neither does an error that quotes the file.
+    // The same key twice: a person may read the first one, and the program would keep the last.
+    r = await run(save("k.json", JSON.stringify(await paymentDoc()).replace('"amount":', '"amount":"1","amount":')));
+    assert.equal(r.code, 2); assert.match(r.out, /^bad receipt file: the key "amount" appears twice in the same object\n$/);
+    // An error that quotes the file stays on its own line too.
     r = await run(save("n.json", `${EXTRA}{`)); assert.equal(r.code, 2); onOneLine(r);
     r = await run(save("u.json", JSON.stringify({ record: { payment: { amount: "1", asset: USDC, from: USDC, to: USDC, tx: PAY_TX, locator: { index: 1 }, x402: { nonce: NONCE }, network: EXTRA } } })));
     assert.equal(r.code, 2); onOneLine(r); assert.ok(r.out.includes(`unsupported network ${ESCAPED}`), r.out);
