@@ -100,6 +100,10 @@ test("hash-only receipts keep the content private and still verify; the held rec
   assert.equal((await verifyDecision(doc, { record })).ok, true);
   const changed = { ...record, decision: { ...record.decision, outcome: "ALLOWED" } };
   assert.equal((await verifyDecision(doc, { record: changed })).ok, false);
+  // Hash-only is a document without a record, not one whose record is empty.
+  for (const empty of ["", null, 0, false, [], {}, "text"]) {
+    for (const v of [await verifyDecision({ ...doc, record: empty }), await verifyDecision({ ...doc, record: empty }, { record }), await verifyDecision(await signedAs(empty))]) assert.equal(v.ok, false, JSON.stringify(empty));
+  }
 });
 
 test("an edited decision, an altered signature or a key that is not the payer fail", async () => {
@@ -118,8 +122,11 @@ test("an edited decision, an altered signature or a key that is not the payer fa
 async function signedAgain(record, mutate) {
   const r = structuredClone(record); mutate(r);
   delete r.intent.attempt;
-  const content_sha256 = contentSha256(r), statement = `nirium-audit-v1:${content_sha256}`;
-  return { version: DECISION_VERSION, content_sha256, record: r, agent: { alg: "eip191-secp256k1", key: payer.address, signature: await payer.signMessage({ message: statement }), statement }, network: FUJI };
+  return signedAs(r);
+}
+async function signedAs(record) {
+  const content_sha256 = contentSha256(record), statement = `nirium-audit-v1:${content_sha256}`;
+  return { version: DECISION_VERSION, content_sha256, record, agent: { alg: "eip191-secp256k1", key: payer.address, signature: await payer.signMessage({ message: statement }), statement }, network: FUJI };
 }
 
 test("the payment a decision describes is written one way: other forms of the same number or address fail", async () => {

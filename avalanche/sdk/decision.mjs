@@ -98,12 +98,13 @@ export async function verifyDecision(doc, { record: heldRecord } = {}) {
   for (const k of ["pq", "slh"]) if (k in d) check(`no ${k} field (nirium-decision-v1 does not check it)`, false, `${k} present`);
   check("network is an EVM CAIP-2 id", isText(d.network, EVM_NETWORK), String(d.network));
   check("content_sha256 is 64 hex", isText(d.content_sha256, HEX64));
-  const record = d.record ?? heldRecord;
-  if (record) {
+  // Hash-only means that the document has no record. An empty one (null, "", 0) is a record, and it fails.
+  const record = d.record !== undefined ? d.record : heldRecord ?? undefined;
+  if (record !== undefined) {
     let canon;
     try { canon = canonicalize(record); } catch { canon = null; }
     check("content_sha256 == sha256(canonical(record))", canon !== null && contentSha256(record) === d.content_sha256,
-      d.record ? undefined : "record held by the verifier (hash-only document)");
+      d.record !== undefined ? undefined : "record held by the verifier (hash-only document)");
     check("decision.outcome is a known outcome", DECISION_OUTCOMES.includes(record?.decision?.outcome), String(record?.decision?.outcome));
     check("record.intent.network == network", record?.intent?.network === d.network);
     // A page shows these values, and a comparison reads them: they must say one thing only.
@@ -117,7 +118,7 @@ export async function verifyDecision(doc, { record: heldRecord } = {}) {
   const ag = d.agent ?? {};
   const statementOk = check("agent.statement == nirium-audit-v1:<content_sha256>", ag.statement === STATEMENT_PREFIX + d.content_sha256);
   check("agent.alg == eip191-secp256k1", ag.alg === "eip191-secp256k1", String(ag.alg));
-  if (record) check("agent.key == record.intent.from (the payer signs)", sameAddr(ag.key, record?.intent?.from));
+  if (record !== undefined) check("agent.key == record.intent.from (the payer signs)", sameAddr(ag.key, record?.intent?.from));
   let sigOk = false;
   if (statementOk && typeof ag.key === "string" && typeof ag.signature === "string") {
     try { sigOk = await verifyMessage({ address: ag.key, message: ag.statement, signature: ag.signature }); } catch { sigOk = false; }
