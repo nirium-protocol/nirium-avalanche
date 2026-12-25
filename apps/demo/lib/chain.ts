@@ -1,7 +1,7 @@
 // What the chain alone shows about an Avalanche transaction: the ERC-20 Transfer logs in it
 // (token, from, to, value, block-level logIndex), any EIP-3009 AuthorizationUsed nonce, the block
 // and its time. Read-only, straight from a public RPC in the visitor's browser. No receipt is made
-// up here: a receipt is what adds who declared the payment and what it was for.
+// up here: a receipt is what adds which key declared the payment and what it was for.
 
 export const FUJI = "eip155:43113";
 export const CCHAIN = "eip155:43114";

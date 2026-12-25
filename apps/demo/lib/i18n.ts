@@ -92,7 +92,7 @@ const en = {
     unrecognized: "Paste a CID, a 0x transaction hash or a receipt (JSON).",
   },
   txTitle: "What the chain shows",
-  txLead: "The chain proves this transfer. A receipt would add who declared it and what it was for.",
+  txLead: "The chain proves this transfer. A receipt would add which key declared it and what it was for.",
   txFrom: "From",
   txTo: "To",
   txAmount: "Amount",
@@ -142,7 +142,7 @@ const en = {
     editedLead: "This is the receipt with your edits, checked again. A real receipt with the same edit would fail the same way.",
     allChecks: "All {n} checks",
   },
-  footer: "A receipt shows who declared a payment and what it was for. It does not show that goods or a service were delivered.",
+  footer: "A receipt shows which key declared a payment and what it was for. It does not show that goods or a service were delivered.",
 };
 
 const es: typeof en = {
@@ -237,7 +237,7 @@ const es: typeof en = {
     unrecognized: "Pega un CID, un hash de transacción 0x o un recibo (JSON).",
   },
   txTitle: "Lo que muestra la cadena",
-  txLead: "La cadena prueba esta transferencia. Un recibo agregaría quién la declaró y para qué fue.",
+  txLead: "La cadena prueba esta transferencia. Un recibo agregaría qué llave la declaró y para qué fue.",
   txFrom: "De",
   txTo: "A",
   txAmount: "Monto",
@@ -287,7 +287,7 @@ const es: typeof en = {
     editedLead: "Este es el recibo con tus cambios, comprobado de nuevo. Un recibo real con el mismo cambio fallaría igual.",
     allChecks: "Las {n} comprobaciones",
   },
-  footer: "Un recibo muestra quién declaró un pago y para qué fue. No muestra que se entregaron bienes o un servicio.",
+  footer: "Un recibo muestra qué llave declaró un pago y para qué fue. No muestra que se entregaron bienes o un servicio.",
 };
 
 export const STRINGS = { en, es };
