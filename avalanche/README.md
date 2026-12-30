@@ -174,4 +174,4 @@ Receipts are tamper-evident, not tamper-proof, and they do not prove that goods 
 were delivered. Non-custodial: every key stays with whoever pays or receives. No external audit
 yet. Report security problems privately: [SECURITY.md](https://github.com/nirium-protocol/nirium-avalanche/blob/main/SECURITY.md).
 
-License: Apache-2.0
+License: Apache-2.0. You can use, change and share this code and its docs. When you share them, changed or not, keep the license and the credit in [NOTICE](https://github.com/nirium-protocol/nirium-avalanche/blob/main/NOTICE).

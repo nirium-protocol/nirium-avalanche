@@ -1,0 +1,12 @@
+Nirium (nirium-avalanche)
+Copyright 2026 Nirium Protocol Contributors
+
+This product includes software and documentation developed by the
+Nirium Protocol contributors (https://nirium.xyz).
+Source: https://github.com/nirium-protocol/nirium-avalanche
+
+------------------------------------------------------------------------
+
+vectors/jcs holds test data copied from the JSON Canonicalization Scheme
+reference implementations (https://github.com/cyberphone/json-canonicalization).
+Copyright 2018 Anders Rundgren. Licensed under the Apache License, Version 2.0.

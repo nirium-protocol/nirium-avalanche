@@ -145,4 +145,4 @@ Fuji point at files in that original repo (see [`evidence/`](evidence/README.md)
 
 ## License
 
-[Apache-2.0](LICENSE)
+[Apache-2.0](LICENSE). You can use, change and share this code and its docs. When you share them, changed or not, keep the license and the credit in [NOTICE](NOTICE).

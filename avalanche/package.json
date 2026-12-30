@@ -53,7 +53,8 @@
     "verify-evm-pq.mjs",
     "verify-evm-seal.mjs",
     "verify-evm-seller.mjs",
-    "verify-evm-receipt.mjs"
+    "verify-evm-receipt.mjs",
+    "NOTICE"
   ],
   "scripts": {
     "test": "node --test test/*.test.mjs policy/test/*.test.mjs sdk/test/*.test.mjs",
